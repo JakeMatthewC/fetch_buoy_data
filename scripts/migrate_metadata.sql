@@ -113,7 +113,7 @@ COMMENT ON COLUMN dirspec.spectra_parameters.frequency IS 'Bin centre frequency,
 COMMENT ON COLUMN dirspec.spectra_parameters.bandwidth IS
   'Width of this frequency bin, Hz (0.005, 0.01 or 0.02 depending on the band). Bins are contiguous and tile 0.030-0.495 Hz. Multiply by energy_density to integrate the spectrum.';
 COMMENT ON COLUMN dirspec.spectra_parameters.energy_density IS
-  'Non-directional spectral energy density E(f), m^2/Hz. For CDIP, interpolated onto the NDBC bins as energy (E*df) and then divided back out by bandwidth.';
+  'Non-directional spectral energy density E(f), m^2/Hz. For CDIP, the density itself is linearly interpolated onto the NDBC bins.';
 COMMENT ON COLUMN dirspec.spectra_parameters.alpha1 IS
   'First-harmonic mean wave direction for this frequency bin, degrees true, direction the waves are coming FROM (meteorological). Same convention as time_steps.mwd. NDBC swdir; for CDIP, degrees(atan2(b1, a1)).';
 COMMENT ON COLUMN dirspec.spectra_parameters.alpha2 IS

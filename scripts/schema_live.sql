@@ -300,7 +300,7 @@ COMMENT ON COLUMN dirspec.spectra_parameters.r2 IS 'Second-harmonic normalised F
 -- Name: COLUMN spectra_parameters.energy_density; Type: COMMENT; Schema: dirspec; Owner: -
 --
 
-COMMENT ON COLUMN dirspec.spectra_parameters.energy_density IS 'Non-directional spectral energy density E(f), m^2/Hz. For CDIP, interpolated onto the NDBC bins as energy (E*df) and then divided back out by bandwidth.';
+COMMENT ON COLUMN dirspec.spectra_parameters.energy_density IS 'Non-directional spectral energy density E(f), m^2/Hz. For CDIP, the density itself is linearly interpolated onto the NDBC bins.';
 
 
 --
