@@ -15,14 +15,24 @@ This repository contains a modular ingestion and validation pipeline that integr
 
 ## Core Database Layers
 
-1. **`time_steps`** – Buoy-level, timestamped records of:
-   - Wave parameters (`wvht`, `dpd`, `mwd`, etc.)
-   - Storm metadata (e.g., `storm_distance_km`, `quadrant`)
-   - Climate signals (`enso`, `tide`, `pres`)
-   - Spectral classification outputs (`modality_model`, `modality_conf`)
-2. **`spectra_parameters`** / **`spectra_directional`** –
-   - Frequency-binned values of spectral energy (`Ef`)
-   - Directional spreading functions (`D(θ)`) reconstructed from r₁, r₂, α₁, α₂
+1. **`dirspec.time_steps`**: one row per buoy observation, with wave parameters, weather, storm match, tide, ENSO and sea-state metrics (`dir_concentration_r`, `sea_swell_sep_deg`)
+2. **`dirspec.spectra_parameters`**: energy density and `r₁, r₂, α₁, α₂` for each of 46 frequency bins
+3. **`storms.*`**: HURDAT2 storms and tracks, loaded by [fetch_hurdat2_data](https://github.com/JakeMatthewC/fetch_hurdat2_data)
+
+The directional distribution `D(θ)` is not stored. It is rebuilt on demand from the four Fourier values.
+
+---
+
+## Getting Started
+
+1. `pip install -r requirements.txt`
+2. Copy `.env.example` to `.env` and set the paths
+3. Create the schema: `python processes/create_tables.py`
+4. Ingest what is in raw storage: `python scripts/reingest.py --dry-run`, then without `--dry-run`
+
+Run the tests with `python -m pytest`. They need no database or `.env`.
+
+See [ROADMAP.md](ROADMAP.md) for the plan and [CLAUDE.md](CLAUDE.md) for data conventions. Results are viewed in [DirSpec](https://github.com/JakeMatthewC/DirSpec).
 
 ---
 
