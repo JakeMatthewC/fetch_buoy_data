@@ -4,12 +4,12 @@ import processes.utils as u
 
 def fetch_from_rt(station_id, date):
     # look for local "realtime" files
-    df_txt = pd.read_csv(f"{c.noaa_rt_path}\\{date}_rt_{station_id}.txt",index_col=0)
-    df_data_spec = pd.read_csv(f"{c.noaa_rt_path}\\{date}_rt_{station_id}.data_spec",index_col=0)
-    df_swdir = pd.read_csv(f"{c.noaa_rt_path}\\{date}_rt_{station_id}.swdir",index_col=0)
-    df_swdir2 = pd.read_csv(f"{c.noaa_rt_path}\\{date}_rt_{station_id}.swdir2",index_col=0)
-    df_swr1 = pd.read_csv(f"{c.noaa_rt_path}\\{date}_rt_{station_id}.swr1",index_col=0)
-    df_swr2 = pd.read_csv(f"{c.noaa_rt_path}\\{date}_rt_{station_id}.swr2",index_col=0)
+    df_txt = pd.read_csv(f"{c.noaa_rt_path}/{date}_rt_{station_id}.txt",index_col=0)
+    df_data_spec = pd.read_csv(f"{c.noaa_rt_path}/{date}_rt_{station_id}.data_spec",index_col=0)
+    df_swdir = pd.read_csv(f"{c.noaa_rt_path}/{date}_rt_{station_id}.swdir",index_col=0)
+    df_swdir2 = pd.read_csv(f"{c.noaa_rt_path}/{date}_rt_{station_id}.swdir2",index_col=0)
+    df_swr1 = pd.read_csv(f"{c.noaa_rt_path}/{date}_rt_{station_id}.swr1",index_col=0)
+    df_swr2 = pd.read_csv(f"{c.noaa_rt_path}/{date}_rt_{station_id}.swr2",index_col=0)
 
     df_data_spec.columns = df_data_spec.columns[:2].tolist() + df_data_spec.columns[2:].astype(int).tolist()
     df_swdir.columns = df_swdir.columns[:2].tolist() + df_swdir.columns[2:].astype(int).tolist()

@@ -7,8 +7,6 @@ import shutil
 import xarray as xr
 import zipfile
 
-from contextlib import ExitStack
-
 def fetch_from_era5(station_id, era5_start_time, lat, lon, era5_output_file, era5_zip_output_file):
     # see if the file is already saved local
     if not os.path.exists(era5_zip_output_file):

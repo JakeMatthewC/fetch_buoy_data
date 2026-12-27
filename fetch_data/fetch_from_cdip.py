@@ -46,7 +46,7 @@ def fetch_cdip_file(station_id: int, deployment: int, cdip_output_file: str = No
 
 def fetch_from_cdip(station_id: int, deployment: int) -> xr.Dataset | None:   
     # set local location for the raw data
-    cdip_output_file= rf"{c.cdip_path}\{station_id}\cdip_{station_id}_d{deployment:02d}.nc"
+    cdip_output_file= f"{c.cdip_path}/{station_id}/cdip_{station_id}_d{deployment:02d}.nc"
 
     # attempt to fetch from local and pull from THREDDS if not found
     ds = fetch_cdip_file(station_id, deployment, cdip_output_file)

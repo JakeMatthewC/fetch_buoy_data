@@ -4,13 +4,13 @@ import config.config as c
 
 def download_noaa_year_txt(station_id, date):
     # set local paths to save files
-    save_dir = f"{c.noaa_year_path}\\{station_id}"
-    txt_loc_path = f"{save_dir}\\{date}_year_{station_id}.txt"
-    data_spec_loc_path = f"{save_dir}\\{date}_year_{station_id}.data_spec"
-    swdir_loc_path = f"{save_dir}\\{date}_year_{station_id}.swdir"
-    swdir2_loc_path = f"{save_dir}\\{date}_year_{station_id}.swdir2"
-    swr1_loc_path = f"{save_dir}\\{date}_year_{station_id}.swr1"
-    swr2_loc_path = f"{save_dir}\\{date}_year_{station_id}.swr2"
+    save_dir = f"{c.noaa_year_path}/{station_id}"
+    txt_loc_path = f"{save_dir}/{date}_year_{station_id}.txt"
+    data_spec_loc_path = f"{save_dir}/{date}_year_{station_id}.data_spec"
+    swdir_loc_path = f"{save_dir}/{date}_year_{station_id}.swdir"
+    swdir2_loc_path = f"{save_dir}/{date}_year_{station_id}.swdir2"
+    swr1_loc_path = f"{save_dir}/{date}_year_{station_id}.swr1"
+    swr2_loc_path = f"{save_dir}/{date}_year_{station_id}.swr2"
 
     # build paths to pull data from NDBC
     txt_file_id = f"{station_id}h{date}"
@@ -53,5 +53,3 @@ def download_noaa_year_txt(station_id, date):
             print(f"Saved {id} to {path}")
         except requests.exceptions.RequestException as e:
             print(f"Failed to download {id}")
-
-

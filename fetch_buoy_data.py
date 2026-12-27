@@ -79,7 +79,7 @@ def run(file_station_id, file_type, file_date, cdip_deployments,
         print("Timesteps uploaded to database if no conflict.")
 
         # perform storm analysis at each timestep
-        df_txt, _storm_dict = sbm.storm_buoy_match(cur, None, df_txt, 400, deployment_id)
+        df_txt, _storm_dict = sbm.storm_buoy_match(cur, df_txt, 400, deployment_id)
         print("Completed storm-buoy matches.")
 
         # filter the timesteps to only unprocessed ones
