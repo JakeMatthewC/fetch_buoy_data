@@ -42,6 +42,8 @@ Merge both before the rebuild, so the data is only rebuilt once.
 3. **ML dataset.** One reproducible export with fixed test stations and storms.
 4. **Models.** Sea-state types (#11) as exploration, then the direction model (#10)
    against a simple baseline.
+   Then test ERA5 wave fields at each buoy as extra inputs (#16), and storm inputs after
+   that. Keep only what improves results on held-out stations.
 
 ## Later
 DirSpec issues #12 (sensor faults), #13 (forecasting), #14 (storm response), #15 (swell
