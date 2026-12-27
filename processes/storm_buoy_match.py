@@ -119,7 +119,10 @@ def update_storm_match(cur, time_step_id, hurdat_storm_id, dist, storm_timestamp
         INSERT INTO storms.storm_matches
         (time_step_id, hurdat_storm_id, storm_distance_km, storm_track_time)
         VALUES %s
-        ON CONFLICT (time_step_id, hurdat_storm_id) DO NOTHING;
+        ON CONFLICT (time_step_id, hurdat_storm_id) DO UPDATE
+        SET storm_distance_km = EXCLUDED.storm_distance_km,
+            storm_track_time = EXCLUDED.storm_track_time
+        WHERE EXCLUDED.storm_distance_km < storm_matches.storm_distance_km;
     """, [(time_step_id, hurdat_storm_id, dist, storm_timestamp)
     ])
 
@@ -156,6 +159,11 @@ def calculate_heading(lat1, lon1, lat2, lon2):
     return (degrees(atan2(x, y)) + 360) % 360
 
 def update_time_steps_table(cur, row_to_update, storm_name, time_step_id):
+    """Label a timestep with this storm unless a closer one is already there.
+
+    Every storm in range stays in storm_matches; dirspec.storm_context
+    summarises them.
+    """
     cur.execute("""
         UPDATE dirspec.time_steps ts
         SET storm_name = %s,
@@ -166,7 +174,8 @@ def update_time_steps_table(cur, row_to_update, storm_name, time_step_id):
             storm_section_9 = %s,
             hurdat_storm_id = %s,
             is_storm = %s
-        WHERE ts.id = %s;
+        WHERE ts.id = %s
+          AND (ts.storm_distance_km IS NULL OR ts.storm_distance_km > %s);
     """, (
         storm_name,
         row_to_update['storm_type'], 
@@ -176,5 +185,6 @@ def update_time_steps_table(cur, row_to_update, storm_name, time_step_id):
         row_to_update['storm_section_9'], 
         row_to_update['hurdat_storm_id'], 
         row_to_update['is_storm'],
-        time_step_id
+        time_step_id,
+        row_to_update['storm_distance_km']
     ))

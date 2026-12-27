@@ -7,31 +7,36 @@ direction where only wave energy is measured
 ([DirSpec #10](https://github.com/JakeMatthewC/DirSpec/issues/10)).
 
 ## Now: check the December 2026 fixes on real data
-Branch `claude/laughing-tesla-sn7nai` in all three repos. Tested on synthetic data only.
+Tested on synthetic data only. Two branches, the second built on the first:
 
-Fixes: CDIP energy too low above 0.35 Hz, December ENSO a year late, -999 stored as
-ENSO, storm times read as local time, viewer mixing stations that share a deployment
-number, HURDAT2 matching crash.
+- `claude/laughing-tesla-sn7nai` (all three repos): CDIP energy too low above 0.35 Hz,
+  December ENSO a year late, -999 stored as ENSO, storm times read as local time, viewer
+  mixing stations that share a deployment number, HURDAT2 matching crash.
+- `claude/merge-hurdat2` (this repo and `fetch_hurdat2_data`): storm import moved here,
+  timesteps labelled with the closest storm, `dirspec.storm_context` view.
+
+Merge both before the rebuild, so the data is only rebuilt once.
 
 - [ ] `python -m pytest` in each repo
 - [ ] `SHOW timezone;` in Postgres. If it is not UTC, existing storm labels are hours off.
 - [ ] CDIP smoke test, then compare `hm0` with the published `wvht`. The gap should be
       smaller than before, most clearly in short-period seas.
-- [ ] Merge the branches
-- [ ] Back up the database, then `python scripts/reingest.py --clear` (about an hour)
+- [ ] Merge `claude/laughing-tesla-sn7nai`, then `claude/merge-hurdat2`
+- [ ] `python scripts/import_storms.py --dry-run`. Expect no new storms if the 1851-2024
+      file is already loaded.
+- [ ] Back up the database
+- [ ] Run `scripts/migrate_storm_context.sql` (adds a view, changes no data)
+- [ ] `python scripts/reingest.py --clear` (about an hour)
 - [ ] `python scripts/validate_spectra.py --sample 5000`
+- [ ] Archive `fetch_hurdat2_data` on GitHub
 
 ## Next
-1. **One pipeline repo.** Done on branch `claude/merge-hurdat2`. Review it after the fixes
-   above are merged, run `python scripts/import_storms.py --dry-run` against the real
-   database (it should report no new storms), then merge and archive
-   `fetch_hurdat2_data` on GitHub.
-2. **Realtime ingestion.** Make `noaa-rt` / `noaa-api` return a `deployment_id`, and test
+1. **Realtime ingestion.** Make `noaa-rt` / `noaa-api` return a `deployment_id`, and test
    against live files.
-3. **Automation.** A daily fetch, validate and report job. Undecided: the owner's PC or a
+2. **Automation.** A daily fetch, validate and report job. Undecided: the owner's PC or a
    hosted database, which would also allow an online dashboard.
-4. **ML dataset.** One reproducible export with fixed test stations and storms.
-5. **Models.** Sea-state types (#11) as exploration, then the direction model (#10)
+3. **ML dataset.** One reproducible export with fixed test stations and storms.
+4. **Models.** Sea-state types (#11) as exploration, then the direction model (#10)
    against a simple baseline.
 
 ## Later

@@ -18,7 +18,9 @@ next step before proposing work.**
 
 `scripts/import_storms.py` loads storm tracks. Both directions of storm matching are in
 `processes/storm_buoy_match.py`: `storm_buoy_match` for a new buoy deployment,
-`match_new_storms` for new storms.
+`match_new_storms` for new storms. `time_steps.storm_*` describes the closest storm in
+range. `storm_matches` keeps all of them, and the view `dirspec.storm_context` gives the
+storm count and the nearest two.
 
 Working sources: `noaa-year` and `cdip`. `noaa-rt` and `noaa-api` stop with
 NotImplementedError because they return no `deployment_id`.

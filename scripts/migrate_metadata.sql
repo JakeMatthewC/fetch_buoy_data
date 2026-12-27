@@ -91,7 +91,7 @@ COMMENT ON COLUMN dirspec.time_steps.source IS 'Ingest path: "noaa-year" (NDBC h
 COMMENT ON COLUMN dirspec.time_steps.met_source IS 'Origin of the wind/pressure/temperature fields: "buoy" for NDBC, "ERA5" for CDIP stations.';
 
 COMMENT ON COLUMN dirspec.time_steps.is_storm IS 'TRUE when a HURDAT2 track point fell within the match radius of this timestep.';
-COMMENT ON COLUMN dirspec.time_steps.storm_name IS 'Name of the matched storm.';
+COMMENT ON COLUMN dirspec.time_steps.storm_name IS 'Name of the closest storm in range. The other storm_* columns describe the same storm; dirspec.storm_context has the second closest.';
 COMMENT ON COLUMN dirspec.time_steps.storm_type IS 'HURDAT2 system status at the matched track point (HU, TS, TD, EX, ...).';
 COMMENT ON COLUMN dirspec.time_steps.storm_heading_deg IS
   'Direction the storm is moving TOWARD, degrees true. NOTE: this is the opposite convention from every wave and wind direction in this schema, which are "from" directions. Derived as the great-circle bearing between consecutive HURDAT2 track points.';

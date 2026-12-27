@@ -53,5 +53,16 @@ def test_only_buoys_in_range_are_flagged(monkeypatch):
 
     assert sbm.match_new_storms(cur, storm) == 1
     (_, params), = [call.args for call in cur.execute.call_args_list]
-    assert params[0] == "HELENE" and params[-2] is True and params[-1] == 1
+    assert params[0] == "HELENE" and params[7] is True and params[8] == 1
     assert params[4] == pytest.approx(55.6, abs=0.5)           # half a degree of latitude
+
+
+def test_a_farther_storm_cannot_replace_a_closer_one():
+    """The bug: the storm processed last won, however far away it was."""
+    cur = MagicMock()
+    row = dict.fromkeys(["storm_type", "storm_heading_deg", "storm_speed_kts", "storm_section_9",
+                         "hurdat_storm_id", "is_storm"])
+    sbm.update_time_steps_table(cur, {**row, "storm_distance_km": 120.0}, "ISAAC", 7)
+    sql, params = cur.execute.call_args.args
+    assert "ts.storm_distance_km > %s" in sql
+    assert params[-2:] == (7, 120.0)
