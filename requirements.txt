@@ -1,0 +1,14 @@
+cdsapi
+lxml
+netCDF4
+numpy
+openpyxl
+pandas
+psycopg2-binary
+python-dateutil
+python-dotenv
+requests
+scipy
+SQLAlchemy
+xarray
+pytest
