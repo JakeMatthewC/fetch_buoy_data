@@ -13,7 +13,8 @@ Tested on synthetic data only. Two branches, the second built on the first:
   December ENSO a year late, -999 stored as ENSO, storm times read as local time, viewer
   mixing stations that share a deployment number, HURDAT2 matching crash.
 - `claude/merge-hurdat2` (this repo and `fetch_hurdat2_data`): storm import moved here,
-  timesteps labelled with the closest storm, `dirspec.storm_context` view.
+  timesteps labelled with the closest storm, `dirspec.storm_context` view, distant swell
+  sources.
 
 Merge both before the rebuild, so the data is only rebuilt once.
 
@@ -28,6 +29,9 @@ Merge both before the rebuild, so the data is only rebuilt once.
 - [ ] Run `scripts/migrate_storm_context.sql` (adds a view, changes no data)
 - [ ] `python scripts/reingest.py --clear` (about an hour)
 - [ ] `python scripts/validate_spectra.py --sample 5000`
+- [ ] `python scripts/check_swell_sources.py` on an Atlantic or Gulf station over a
+      hurricane season. "error" should be clearly below "chance". If it is not, do not use
+      swell sources as ML inputs.
 - [ ] Archive `fetch_hurdat2_data` on GitHub
 
 ## Next
@@ -44,6 +48,8 @@ DirSpec issues #12 (sensor faults), #13 (forecasting), #14 (storm response), #15
 tracing), and the viewer improvements in #1-#8.
 
 ## Decisions
+- Nearby storms (400 km, `is_storm`) and distant swell sources (3,000 km, by frequency and
+  travel time) are kept separate.
 - D(theta) is computed on demand, not stored. The stored copy drifted from the viewer.
 - ML targets are the measured Fourier values, not D(theta), which is derived from them.
 - ML tests hold out whole stations and storms. Neighbouring timesteps are near-copies.

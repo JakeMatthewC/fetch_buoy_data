@@ -22,6 +22,11 @@ next step before proposing work.**
 range. `storm_matches` keeps all of them, and the view `dirspec.storm_context` gives the
 storm count and the nearest two.
 
+Swell from distant storms is separate: `processes/swell_sources.py` finds, per time and
+frequency, which storms up to 3,000 km away could have sent the waves, allowing for
+travel time and land. It is computed on demand, not stored. Do not widen `is_storm` to
+cover this; it means "a storm was nearby".
+
 Working sources: `noaa-year` and `cdip`. `noaa-rt` and `noaa-api` stop with
 NotImplementedError because they return no `deployment_id`.
 
@@ -34,6 +39,7 @@ python scripts/validate_spectra.py    # read-only checks on the database
 python scripts/check_viewer_parity.py --viewer ../DirSpec/wave_viewer
 python scripts/reingest.py --dry-run
 python scripts/import_storms.py --dry-run
+python scripts/check_swell_sources.py --station 41010 --start 2024-08-01 --end 2024-11-01
 ```
 The smoke test uses a throwaway database but copies storm tables from the real one,
 so it only runs on the owner's PC, where the database and raw files live. Cloud
