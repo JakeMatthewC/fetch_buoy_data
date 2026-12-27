@@ -158,11 +158,15 @@ def get_enso_index(df_txt):
     }
     
     # load in mei data and melt
-    mei_df = pd.read_csv(c.meiv2_path, header=None, sep=r'\s+', names=mei_seasons)
+    # -999 marks seasons not published yet
+    mei_df = pd.read_csv(c.meiv2_path, header=None, sep=r'\s+', names=mei_seasons,
+                         na_values=['-999.00'])
     mei_df = mei_df.reset_index()
     mei_df.rename(columns={'index': 'year'},inplace=True)
     mei_long = mei_df.melt(id_vars='year', var_name='month', value_name='MEI')
     mei_long['month'] = mei_long['month'].map(mei_season_match)
+    # DJ in the row for year Y is Dec (Y-1) - Jan Y, so its December is last year's
+    mei_long.loc[mei_long['month'] == 12, 'year'] -= 1
     mei_long['datetime'] = pd.to_datetime(dict(year=mei_long['year'], month=mei_long['month'], day=1))
     mei_long = mei_long[['datetime', 'MEI']]
 

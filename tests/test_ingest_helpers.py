@@ -120,3 +120,27 @@ def test_safe_val_maps_missing_to_none():
     assert u.safe_val(None) is None
     assert u.safe_val(3.5) == 3.5
     assert u.safe_val(0.0) == 0.0          # zero is a value, not missing
+
+
+# --------------------------------------------------------------------------
+# ENSO lookup. The bugs: the DJ season in row Y covers Dec (Y-1) - Jan Y but was
+# assigned to December Y, a year late; and -999 fill values were stored as data.
+# --------------------------------------------------------------------------
+def _mei(monkeypatch, tmp_path, *dates):
+    f = tmp_path / "mei.data"
+    f.write_text("2023 " + " ".join(f"{m}.23" for m in range(12)) + "\n"
+                 "2024 " + " ".join(f"{m}.24" for m in range(12)) + "\n"
+                 "2025 0.25 1.25" + " -999.00" * 10 + "\n")
+    monkeypatch.setattr(u.c, "meiv2_path", str(f))
+    df = pd.DataFrame({"datetime": pd.to_datetime(list(dates), utc=True)})
+    return u.get_enso_index(df)["MEI"].tolist()
+
+
+def test_december_uses_the_next_years_dj_season(monkeypatch, tmp_path):
+    assert _mei(monkeypatch, tmp_path, "2023-11-15", "2023-12-15", "2024-01-15",
+                "2024-12-31") == [11.23, 0.24, 1.24, 0.25]
+
+
+def test_unpublished_enso_seasons_are_missing(monkeypatch, tmp_path):
+    assert all(pd.isna(v) for v in
+               _mei(monkeypatch, tmp_path, "2025-06-10", "2025-12-10"))
