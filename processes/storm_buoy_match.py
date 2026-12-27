@@ -1,4 +1,4 @@
-from math import radians, sin, cos, sqrt, atan2
+from math import radians, degrees, sin, cos, sqrt, atan2
 import pandas as pd
 from sqlalchemy import create_engine, text
 from psycopg2.extras import execute_values
@@ -11,8 +11,7 @@ engine = create_engine(db.conn_str())
 def storm_buoy_match(cur, buoy_df, max_distance_km, deployment_id):
     """Flag a newly ingested deployment's timesteps that were near a storm.
 
-    The other direction, new storms against existing buoys, is in the
-    fetch_hurdat2_data repo.
+    match_new_storms() is the other direction.
     """
     storm_dict = {}
 
@@ -54,6 +53,39 @@ def storm_buoy_match(cur, buoy_df, max_distance_km, deployment_id):
 
     return buoy_df, storm_dict
 
+def match_new_storms(cur, storm_df, max_distance_km=400):
+    """Flag stored buoy timesteps that were near newly imported storm tracks.
+
+    storm_df: track points with storm_name. Returns the number of matches.
+    storm_buoy_match() is the other direction.
+    """
+    matches = 0
+    for _, storm_row in storm_df.iterrows():
+        for _, buoy_row in find_buoys_with_timestamp(storm_row['timestamp']).iterrows():
+            dist = haversine_km(storm_row['lat'], storm_row['lon'], buoy_row['lat'], buoy_row['lon'])
+            if dist <= max_distance_km:
+                time_step_id = int(buoy_row['id'])
+                update_storm_match(cur, time_step_id, storm_row['hurdat_storm_id'], dist, storm_row['timestamp'])
+                row, storm_name = update_buoy_time_steps(buoy_row.copy(), storm_row, dist)
+                update_time_steps_table(cur, row, storm_name, time_step_id)
+                matches += 1
+    return matches
+
+def find_buoys_with_timestamp(storm_timestamp):
+    # position belongs to the deployment, not the buoy. DISTINCT ON keeps one row
+    # per timestep if two deployments of a station overlap.
+    df = pd.read_sql(text("""
+        SELECT DISTINCT ON (ts.id) ts.id, ts.timestamp, bd.lat, bd.lon
+        FROM dirspec.time_steps ts
+        JOIN dirspec.buoy_deployments bd
+            ON ts.buoy_id = bd.buoy_id
+            AND ts.timestamp BETWEEN bd.start_time AND bd.end_time
+        WHERE ts.timestamp BETWEEN (:storm_timestamp - INTERVAL '15 minutes')
+                               AND (:storm_timestamp + INTERVAL '15 minutes')
+        ORDER BY ts.id, bd.start_time DESC
+    """), engine, params={"storm_timestamp": storm_timestamp})
+    return df
+
 def get_buoy_id(station_id):
     # Get buoy ID (assumes station_id already inserted in buoys)
     buoy_id = pd.read_sql(text("""SELECT id FROM dirspec.buoys WHERE station_id = :station_id
@@ -71,14 +103,6 @@ def find_buoy_timestamp(storm_timestamp, buoy_id, deployment_id):
         AND b.deployment_id = :deployment_id
     """), engine, params={"storm_timestamp": storm_timestamp, "buoy_id": int(buoy_id), "deployment_id": str(deployment_id)})
     return df
-
-def get_storm_name(hurdat_storm_id):
-    df = pd.read_sql(text("""
-    SELECT s.storm_name
-    FROM storms.storms s
-    WHERE s.hurdat_storm_id = :hurdat_storm_id                      
-    """), engine, params={"hurdat_storm_id": hurdat_storm_id})
-    return df['storm_name']    
 
 def find_storms_within_timestamps(start_datetime,end_datetime):
     df = pd.read_sql(text("""
@@ -105,7 +129,7 @@ def update_buoy_time_steps(buoy_df, storm_row, dist):
         if col not in buoy_df.columns:
             buoy_df[col] = None'''
 
-    storm_name = get_storm_name(storm_row['hurdat_storm_id']).iloc[0]
+    storm_name = storm_row['storm_name']
     buoy_df['storm_name'] = storm_name
     buoy_df['storm_type'] = storm_row['storm_type']
     buoy_df['storm_heading_deg'] = storm_row['heading']
@@ -122,6 +146,14 @@ def haversine_km(lat1, lon1, lat2, lon2):
     dlon = radians(lon2 - lon1)
     a = sin(dlat/2)**2 + cos(radians(lat1)) * cos(radians(lat2)) * sin(dlon/2)**2
     return 2 * R * atan2(sqrt(a), sqrt(1 - a))  
+
+def calculate_heading(lat1, lon1, lat2, lon2):
+    """Bearing from the first point TOWARD the second, degrees from north."""
+    dlon = radians(lon2 - lon1)
+    lat1, lat2 = radians(lat1), radians(lat2)
+    x = sin(dlon) * cos(lat2)
+    y = cos(lat1)*sin(lat2) - sin(lat1)*cos(lat2)*cos(dlon)
+    return (degrees(atan2(x, y)) + 360) % 360
 
 def update_time_steps_table(cur, row_to_update, storm_name, time_step_id):
     cur.execute("""

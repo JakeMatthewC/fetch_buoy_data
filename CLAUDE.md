@@ -1,19 +1,24 @@
 # fetch_buoy_data: ingestion pipeline
 
-This is the hub of a three-repo project. **Read `ROADMAP.md` for the direction and
+This is the hub of a two-repo project. **Read `ROADMAP.md` for the direction and
 next step before proposing work.**
 
 | Repo | Role |
 |---|---|
-| `fetch_buoy_data` (here) | NDBC, CDIP, ERA5, tide and ENSO data into Postgres. Owns the schema. |
-| `fetch_hurdat2_data` | HURDAT2 storm tracks into the `storms` schema of the same database |
+| `fetch_buoy_data` (here) | NDBC, CDIP, ERA5, tide, ENSO and HURDAT2 storm data into Postgres. Owns the schema. |
 | `DirSpec` | Dash viewer; reads the database only |
+
+`fetch_hurdat2_data` was merged into this repo and is retired.
 
 ## Flow
 `fetch_buoy_data.py: run()` -> `fetch_data/fetch_from_*.py` (raw files, cached under
 `BUOY_DATA_ROOT`) -> `processes/utils.py` (bulk parameters, ENSO, tide, insert
 `time_steps`) -> `processes/storm_buoy_match.py` -> `processes/calc_D.py`
 (`spectra_parameters` and sea-state metrics).
+
+`scripts/import_storms.py` loads storm tracks. Both directions of storm matching are in
+`processes/storm_buoy_match.py`: `storm_buoy_match` for a new buoy deployment,
+`match_new_storms` for new storms.
 
 Working sources: `noaa-year` and `cdip`. `noaa-rt` and `noaa-api` stop with
 NotImplementedError because they return no `deployment_id`.
@@ -26,6 +31,7 @@ python scripts/smoke_test.py --type cdip --station 134 --deployment 14
 python scripts/validate_spectra.py    # read-only checks on the database
 python scripts/check_viewer_parity.py --viewer ../DirSpec/wave_viewer
 python scripts/reingest.py --dry-run
+python scripts/import_storms.py --dry-run
 ```
 The smoke test uses a throwaway database but copies storm tables from the real one,
 so it only runs on the owner's PC, where the database and raw files live. Cloud

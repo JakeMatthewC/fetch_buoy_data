@@ -1,6 +1,6 @@
 # Roadmap
 
-Covers all three repos. Update it when a step is finished or the plan changes.
+Covers this repo and DirSpec. Update it when a step is finished or the plan changes.
 
 **Goal:** a reliable, automated directional wave dataset, then a model that infers wave
 direction where only wave energy is measured
@@ -22,8 +22,10 @@ number, HURDAT2 matching crash.
 - [ ] `python scripts/validate_spectra.py --sample 5000`
 
 ## Next
-1. **One pipeline repo.** Move `fetch_hurdat2_data` in here, sharing `config/db.py` and
-   one storm matcher. The two copies had already drifted apart.
+1. **One pipeline repo.** Done on branch `claude/merge-hurdat2`. Review it after the fixes
+   above are merged, run `python scripts/import_storms.py --dry-run` against the real
+   database (it should report no new storms), then merge and archive
+   `fetch_hurdat2_data` on GitHub.
 2. **Realtime ingestion.** Make `noaa-rt` / `noaa-api` return a `deployment_id`, and test
    against live files.
 3. **Automation.** A daily fetch, validate and report job. Undecided: the owner's PC or a

@@ -15,7 +15,7 @@ interruption picks up where it stopped without duplicating anything.
 
 --clear truncates dirspec.buoys, buoy_deployments, time_steps, spectra_parameters
 and storms.storm_matches. It does NOT touch storms.storms or storms.storm_tracks,
-which are ingested separately by the hurdat2 project and take much longer to
+which come from scripts/import_storms.py and take much longer to
 rebuild.
 """
 import argparse

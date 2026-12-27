@@ -1,0 +1,57 @@
+"""HURDAT2 parsing, interpolation and matching. No database or network needed."""
+from datetime import datetime
+from unittest.mock import MagicMock
+
+import pandas as pd
+import pytest
+
+import processes.storm_buoy_match as sbm
+from fetch_data.fetch_from_hurdat2 import interpolate_tracks, parse_hurdat2
+
+TEXT = """\
+AL092024,             HELENE,      2,
+20240926, 1200,  , HU, 27.0N,  84.0W, 100,  950, -999
+20240926, 1800, L, TS, 28.0N,  84.0W, 110, -999, -999
+EP012024,            UNNAMED,      1,
+20240701, 0000,  , TD, 10.0N, 110.0W,  30, 1005, -999
+"""
+
+
+def test_parse():
+    storms, tracks = parse_hurdat2(TEXT)
+    assert [(s["hurdat_storm_id"], s["storm_name"], s["basin"], s["season_year"], s["storm_number"])
+            for s in storms] == [("AL092024", "HELENE", "AL", 2024, 9),
+                                 ("EP012024", "UNNAMED", "EP", 2024, 1)]
+    assert storms[0]["end_time"] == datetime(2024, 9, 26, 18)
+    assert (tracks[0]["lat"], tracks[0]["lon"]) == (27.0, -84.0)
+    assert tracks[1]["pressure"] is None                       # -999
+    assert tracks[0]["heading"] is None
+    assert tracks[1]["heading"] == pytest.approx(0.0)          # moving TOWARD north
+    assert tracks[1]["speed"] == pytest.approx(10.0, abs=0.05)  # 60 nmi in 6 h
+    assert tracks[2]["heading"] is None                        # not carried between storms
+
+
+def test_interpolation():
+    df = interpolate_tracks(parse_hurdat2(TEXT)[1])
+    helene = df[df.hurdat_storm_id == "AL092024"]
+    assert len(helene) == 13 and len(df) == 14
+    assert (helene.timestamp.diff().dropna() == pd.Timedelta("30min")).all()
+    mid = helene.iloc[6]
+    assert (mid.lat, mid.wind_speed, mid.storm_type) == (27.5, 105, "HU")
+    assert pd.isna(mid.pressure)                               # one end is missing
+
+
+def test_only_buoys_in_range_are_flagged(monkeypatch):
+    storm = pd.DataFrame([{
+        "timestamp": pd.Timestamp("2024-09-26 12:00"), "lat": 27.0, "lon": -84.0,
+        "hurdat_storm_id": "AL092024", "storm_name": "HELENE", "storm_type": "HU",
+        "heading": 20.0, "speed": 15.0}])
+    monkeypatch.setattr(sbm, "find_buoys_with_timestamp", lambda ts: pd.DataFrame(
+        {"id": [1, 2], "timestamp": [ts, ts], "lat": [27.5, 45.0], "lon": [-84.0, -30.0]}))
+    monkeypatch.setattr(sbm, "update_storm_match", MagicMock())
+    cur = MagicMock()
+
+    assert sbm.match_new_storms(cur, storm) == 1
+    (_, params), = [call.args for call in cur.execute.call_args_list]
+    assert params[0] == "HELENE" and params[-2] is True and params[-1] == 1
+    assert params[4] == pytest.approx(55.6, abs=0.5)           # half a degree of latitude

@@ -50,3 +50,5 @@ meiv2_path = f"{fetch_data_root}/resources/meiv2.data"
 
 # --- remote endpoints --------------------------------------------------------
 url = r"https://www.ndbc.noaa.gov/data/realtime2/"
+# NOAA renames this file with each yearly release
+hurdat2_url = "https://www.nhc.noaa.gov/data/hurdat/hurdat2-1851-2024-040425.txt"
