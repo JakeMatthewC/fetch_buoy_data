@@ -7,6 +7,12 @@ different database -- that is what scripts/smoke_test.py uses to run against a
 throwaway database instead of the production one.
 """
 import os
+from urllib.parse import quote
+
+# Every session runs in UTC. storm_tracks.timestamp has no zone, so postgres reads
+# it in the session's zone when comparing it with time_steps.timestamp; in the
+# server's local time, storms match buoy records hours away.
+SESSION_OPTIONS = "-c timezone=UTC"
 
 DEFAULTS = {
     "dbname": "postgres",
@@ -25,6 +31,7 @@ def conn_params():
         "password": os.environ.get("PGDIRSPEC_PASSWORD", DEFAULTS["password"]),
         "host": os.environ.get("PGDIRSPEC_HOST", DEFAULTS["host"]),
         "port": os.environ.get("PGDIRSPEC_PORT", DEFAULTS["port"]),
+        "options": SESSION_OPTIONS,
     }
 
 
@@ -32,4 +39,5 @@ def conn_str():
     """SQLAlchemy URL for the same target."""
     p = conn_params()
     return (f"postgresql+psycopg2://{p['user']}:{p['password']}"
-            f"@{p['host']}:{p['port']}/{p['dbname']}")
+            f"@{p['host']}:{p['port']}/{p['dbname']}"
+            f"?options={quote(p['options'])}")
