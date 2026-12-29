@@ -66,3 +66,21 @@ def test_a_farther_storm_cannot_replace_a_closer_one():
     sql, params = cur.execute.call_args.args
     assert "ts.storm_distance_km > %s" in sql
     assert params[-2:] == (7, 120.0)
+
+
+def test_a_track_point_halfway_between_two_timesteps_flags_both(monkeypatch):
+    """The bug: only the first timestep in the window was compared with the storm."""
+    times = pd.to_datetime(["2024-11-06 23:00", "2024-11-06 23:30"], utc=True)
+    storm = pd.DataFrame([{
+        "timestamp": pd.Timestamp("2024-11-06 23:15"), "lat": 24.0, "lon": -83.0,
+        "hurdat_storm_id": "AL182024", "storm_name": "RAFAEL", "storm_type": "HU",
+        "heading": 300.0, "speed": 10.0}])
+    monkeypatch.setattr(sbm, "find_storms_within_timestamps", lambda start, end: storm)
+    monkeypatch.setattr(sbm, "get_buoy_id", lambda station: 20)
+    monkeypatch.setattr(sbm, "find_buoy_timestamp", lambda ts, buoy, deployment: pd.DataFrame(
+        {"id": [1, 2], "timestamp": times, "lat": 24.4, "lon": -82.0}))
+    monkeypatch.setattr(sbm, "update_storm_match", MagicMock())
+
+    buoy_df = pd.DataFrame({"station_id": "244", "datetime": times})
+    _, flagged = sbm.storm_buoy_match(MagicMock(), buoy_df, 400, 5)
+    assert flagged == {1: True, 2: True}

@@ -27,26 +27,23 @@ def storm_buoy_match(cur, buoy_df, max_distance_km, deployment_id):
     for _, storm_row in storms_within_timestamps.iterrows():
         storm_timestamp = storm_row['timestamp']
         
-        # query the buoy timestep closest to the stormtrack timestep
+        # a storm point exactly between two timesteps is in range of both
         buoy_id = get_buoy_id(station_id)
         buoy_ts = find_buoy_timestamp(storm_timestamp, buoy_id, deployment_id)
-        if buoy_ts.empty == False:
-            timestamp = buoy_ts['timestamp'].iloc[0]
-            buoy_df_timestep = buoy_df[buoy_df['datetime'] == timestamp]
+        for _, ts_row in buoy_ts.iterrows():
+            buoy_df_timestep = buoy_df[buoy_df['datetime'] == ts_row['timestamp']]
 
             # check for conditions to set is_storm=True
             for _, buoy_row in buoy_df_timestep.iterrows():
-                storm_lat = storm_row['lat']
-                storm_lon = storm_row['lon']
-                dist = haversine_km(storm_lat, storm_lon, buoy_ts['lat'].iloc[0], buoy_ts['lon'].iloc[0])
+                dist = haversine_km(storm_row['lat'], storm_row['lon'], ts_row['lat'], ts_row['lon'])
 
                 if dist <= max_distance_km:
                     hurdat_storm_id = storm_row['hurdat_storm_id']
-                    time_step_id = int(buoy_ts['id'].iloc[0])
+                    time_step_id = int(ts_row['id'])
 
                     # update database tables
                     update_storm_match(cur, time_step_id, hurdat_storm_id, dist, storm_timestamp)
-                    buoy_df_timestep, storm_name = update_buoy_time_steps(buoy_row, storm_row, dist)
+                    buoy_row, storm_name = update_buoy_time_steps(buoy_row, storm_row, dist)
                     update_time_steps_table(cur, buoy_row, storm_name, time_step_id)
 
                     storm_dict[time_step_id] = True
