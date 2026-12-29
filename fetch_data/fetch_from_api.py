@@ -14,20 +14,20 @@ def fetch_from_api(station_id, date):
     swr2_buoy_file = f"https://www.ndbc.noaa.gov/data/realtime2/{station_id}.swr2"
 
     # load to dataframes
-    df_txt = pd.read_csv(txt_buoy_file, sep='\s+', skiprows=[1], na_values=["MM",'999.0'])
-    df_data_spec = pd.read_csv(data_spec_buoy_file, sep='\s+', skiprows=[0], na_values=["MM",'999.0'], header=None)
-    df_swdir = pd.read_csv(swdir_buoy_file, sep='\s+', skiprows=[0], na_values=["MM",'999.0'], header=None)
-    df_swr1 = pd.read_csv(swr1_buoy_file, sep='\s+', skiprows=[0], na_values=["MM",'999.0'], header=None)
-    df_swdir2 = pd.read_csv(swdir2_buoy_file, sep='\s+', skiprows=[0], na_values=["MM",'999.0'], header=None)
-    df_swr2 = pd.read_csv(swr2_buoy_file, sep='\s+', skiprows=[0], na_values=["MM",'999.0'], header=None)
+    df_txt = pd.read_csv(txt_buoy_file, sep=r'\s+', skiprows=[1], na_values=["MM",'999.0'])
+    df_data_spec = pd.read_csv(data_spec_buoy_file, sep=r'\s+', skiprows=[0], na_values=["MM",'999.0'], header=None)
+    df_swdir = pd.read_csv(swdir_buoy_file, sep=r'\s+', skiprows=[0], na_values=["MM",'999.0'], header=None)
+    df_swr1 = pd.read_csv(swr1_buoy_file, sep=r'\s+', skiprows=[0], na_values=["MM",'999.0'], header=None)
+    df_swdir2 = pd.read_csv(swdir2_buoy_file, sep=r'\s+', skiprows=[0], na_values=["MM",'999.0'], header=None)
+    df_swr2 = pd.read_csv(swr2_buoy_file, sep=r'\s+', skiprows=[0], na_values=["MM",'999.0'], header=None)
 
     # build paths to save out the raw files in case they are needed again
-    txt_path = f"{c.noaa_rt_path}\\{datetime.today().strftime('%Y-%m-%d')}_rt_{station_id}.txt"
-    data_spec_path = f"{c.noaa_rt_path}\\{datetime.today().strftime('%Y-%m-%d')}_rt_{station_id}.data_spec"
-    swdir_path = f"{c.noaa_rt_path}\\{datetime.today().strftime('%Y-%m-%d')}_rt_{station_id}.swdir"
-    swdir2_path = f"{c.noaa_rt_path}\\{datetime.today().strftime('%Y-%m-%d')}_rt_{station_id}.swdir2"
-    swr1_path = f"{c.noaa_rt_path}\\{datetime.today().strftime('%Y-%m-%d')}_rt_{station_id}.swr1"
-    swr2_path = f"{c.noaa_rt_path}\\{datetime.today().strftime('%Y-%m-%d')}_rt_{station_id}.swr2"
+    txt_path = f"{c.noaa_rt_path}/{datetime.today().strftime('%Y-%m-%d')}_rt_{station_id}.txt"
+    data_spec_path = f"{c.noaa_rt_path}/{datetime.today().strftime('%Y-%m-%d')}_rt_{station_id}.data_spec"
+    swdir_path = f"{c.noaa_rt_path}/{datetime.today().strftime('%Y-%m-%d')}_rt_{station_id}.swdir"
+    swdir2_path = f"{c.noaa_rt_path}/{datetime.today().strftime('%Y-%m-%d')}_rt_{station_id}.swdir2"
+    swr1_path = f"{c.noaa_rt_path}/{datetime.today().strftime('%Y-%m-%d')}_rt_{station_id}.swr1"
+    swr2_path = f"{c.noaa_rt_path}/{datetime.today().strftime('%Y-%m-%d')}_rt_{station_id}.swr2"
 
     # save the "rt" files to csvs
     df_txt.to_csv(txt_path)

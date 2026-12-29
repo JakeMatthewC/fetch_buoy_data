@@ -1,109 +1,93 @@
-from math import radians, sin, cos, sqrt, atan2
+from math import radians, degrees, sin, cos, sqrt, atan2
 import pandas as pd
 from sqlalchemy import create_engine, text
-import psycopg2
 from psycopg2.extras import execute_values
 
 import config.db as db
 
-conn = psycopg2.connect(**db.conn_params())
+# connects on first query, not at import
+engine = create_engine(db.conn_str())
 
-CONN_STR = db.conn_str()
-engine = create_engine(CONN_STR)
-conn_eng = engine.connect() 
+def storm_buoy_match(cur, buoy_df, max_distance_km, deployment_id):
+    """Flag a newly ingested deployment's timesteps that were near a storm.
 
-def storm_buoy_match(cur, storm_df, buoy_df, max_distance_km, deployment_id):
-    # if updating storms tables or adding a buoy
-    # for each stormtrack timestep -> filter to buoy timesteps within 15 min of the timestep
-    # check haversine distance and windspeed at buoy at the timesteps
-    # mark is_storm and update matches table if needed
+    match_new_storms() is the other direction.
+    """
+    storm_dict = {}
 
-    # storm_df: a df containing all storm timesteps
-    # buoy_df if updating storms table: a df containing all buoy timesteps within 15 min of a storm timestep
-    # buoy_df if adding a buoy: a df containing all timesteps for the buoy witin 15 min of a storm timestep
+    # find the start and end timestamps for the buoy data being pulled in
+    buoy_timestamps = buoy_df['datetime']
+    start_datetime = min(buoy_timestamps)
+    end_datetime = max(buoy_timestamps)
+    station_id = buoy_df.loc[0,'station_id']
 
-    # updating storms condition, storm_df is all new storm data
-    if storm_df is not None:
-        # check each storm timestep for nearby buoys that meet conditions
-        for _, storm_row in storm_df.iterrows():
-            storm_timestamp = storm_row['timestamp']
-            storm_lat = storm_row['lat']
-            storm_lon = storm_row['lon']
-            hurdat_storm_id = storm_row['hurdat_storm_id']
-            
-            # query all buoys with this timestamp
-            buoys_with_ts = find_buoys_with_timestamp(storm_timestamp)
+    # get stormtrack timesteps within this timeframe
+    storms_within_timestamps = find_storms_within_timestamps(start_datetime, end_datetime)
+
+    for _, storm_row in storms_within_timestamps.iterrows():
+        storm_timestamp = storm_row['timestamp']
+        
+        # a storm point exactly between two timesteps is in range of both
+        buoy_id = get_buoy_id(station_id)
+        buoy_ts = find_buoy_timestamp(storm_timestamp, buoy_id, deployment_id)
+        for _, ts_row in buoy_ts.iterrows():
+            buoy_df_timestep = buoy_df[buoy_df['datetime'] == ts_row['timestamp']]
 
             # check for conditions to set is_storm=True
-            for idx, buoy_row in buoys_with_ts.iterrows():
-                time_step_id = buoy_row['id']
-                dist = haversine_km(storm_lat, storm_lon, buoy_row['lat'], buoy_row['lon'])
+            for _, buoy_row in buoy_df_timestep.iterrows():
+                dist = haversine_km(storm_row['lat'], storm_row['lon'], ts_row['lat'], ts_row['lon'])
 
                 if dist <= max_distance_km:
+                    hurdat_storm_id = storm_row['hurdat_storm_id']
+                    time_step_id = int(ts_row['id'])
+
                     # update database tables
                     update_storm_match(cur, time_step_id, hurdat_storm_id, dist, storm_timestamp)
-                    buoys_with_ts, storm_name = update_buoy_time_steps(buoys_with_ts, storm_row, dist, idx)
-                    row_to_update = buoys_with_ts.iloc[idx]
-                    update_time_steps_table(cur, row_to_update, storm_name, time_step_id)
-        return None
+                    buoy_row, storm_name = update_buoy_time_steps(buoy_row, storm_row, dist)
+                    update_time_steps_table(cur, buoy_row, storm_name, time_step_id)
 
-    # adding new buoy condition
-    elif buoy_df is not None:
-        storm_dict = {}
+                    storm_dict[time_step_id] = True
 
-        # find the start and end timestamps for the buoy data being pulled in
-        buoy_timestamps = buoy_df['datetime']
-        start_datetime = min(buoy_timestamps)
-        end_datetime = max(buoy_timestamps)
-        station_id = buoy_df.loc[0,'station_id']
+    return buoy_df, storm_dict
 
-        # get stormtrack timesteps within this timeframe
-        storms_within_timestamps = find_storms_within_timestamps(start_datetime, end_datetime)
+def match_new_storms(cur, storm_df, max_distance_km=400):
+    """Flag stored buoy timesteps that were near newly imported storm tracks.
 
-        for _, storm_row in storms_within_timestamps.iterrows():
-            storm_timestamp = storm_row['timestamp']
-            
-            # query the buoy timestep closest to the stormtrack timestep
-            buoy_id = get_buoy_id(station_id)
-            buoy_ts = find_buoy_timestamp(storm_timestamp, buoy_id, deployment_id)
-            if buoy_ts.empty == False:
-                timestamp = buoy_ts['timestamp'].iloc[0]
-                buoy_df_timestep = buoy_df[buoy_df['datetime'] == timestamp]
+    storm_df: track points with storm_name. Returns the number of matches.
+    storm_buoy_match() is the other direction.
+    """
+    matches = 0
+    for _, storm_row in storm_df.iterrows():
+        for _, buoy_row in find_buoys_with_timestamp(storm_row['timestamp']).iterrows():
+            dist = haversine_km(storm_row['lat'], storm_row['lon'], buoy_row['lat'], buoy_row['lon'])
+            if dist <= max_distance_km:
+                time_step_id = int(buoy_row['id'])
+                update_storm_match(cur, time_step_id, storm_row['hurdat_storm_id'], dist, storm_row['timestamp'])
+                row, storm_name = update_buoy_time_steps(buoy_row.copy(), storm_row, dist)
+                update_time_steps_table(cur, row, storm_name, time_step_id)
+                matches += 1
+    return matches
 
-                # check for conditions to set is_storm=True
-                for _, buoy_row in buoy_df_timestep.iterrows():
-                    storm_lat = storm_row['lat']
-                    storm_lon = storm_row['lon']
-                    dist = haversine_km(storm_lat, storm_lon, buoy_ts['lat'].iloc[0], buoy_ts['lon'].iloc[0])
+def find_buoys_with_timestamp(storm_timestamp):
+    # position belongs to the deployment, not the buoy. DISTINCT ON keeps one row
+    # per timestep if two deployments of a station overlap.
+    df = pd.read_sql(text("""
+        SELECT DISTINCT ON (ts.id) ts.id, ts.timestamp, bd.lat, bd.lon
+        FROM dirspec.time_steps ts
+        JOIN dirspec.buoy_deployments bd
+            ON ts.buoy_id = bd.buoy_id
+            AND ts.timestamp BETWEEN bd.start_time AND bd.end_time
+        WHERE ts.timestamp BETWEEN (:storm_timestamp - INTERVAL '15 minutes')
+                               AND (:storm_timestamp + INTERVAL '15 minutes')
+        ORDER BY ts.id, bd.start_time DESC
+    """), engine, params={"storm_timestamp": storm_timestamp})
+    return df
 
-                    if dist <= max_distance_km:
-                        hurdat_storm_id = storm_row['hurdat_storm_id']
-                        time_step_id = int(buoy_ts['id'].iloc[0])
-
-                        # update database tables
-                        update_storm_match(cur, time_step_id, hurdat_storm_id, dist, storm_timestamp)
-                        buoy_df_timestep, storm_name = update_buoy_time_steps(buoy_row, storm_row, dist)
-                        update_time_steps_table(cur, buoy_row, storm_name, time_step_id)
-
-                        storm_dict[time_step_id] = True
-
-        return buoy_df, storm_dict
-    
 def get_buoy_id(station_id):
     # Get buoy ID (assumes station_id already inserted in buoys)
     buoy_id = pd.read_sql(text("""SELECT id FROM dirspec.buoys WHERE station_id = :station_id
-        """), conn_eng, params={"station_id": station_id})
+        """), engine, params={"station_id": station_id})
     return buoy_id.loc[0, 'id']
-
-def find_buoys_with_timestamp(storm_timestamp):   
-    df = pd.read_sql(text("""
-        SELECT ts.id, ts.timestamp, b.lat, b.lon  
-        FROM dirspec.time_steps ts
-        JOIN dirspec.buoys b on ts.buoy_id = b.id
-        WHERE ts.timestamp BETWEEN (:storm_timestamp - INTERVAL '15 minutes')
-                               AND (:storm_timestamp + INTERVAL '15 minutes')    
-    """), conn_eng, params={"storm_timestamp": storm_timestamp})
-    return df
 
 def find_buoy_timestamp(storm_timestamp, buoy_id, deployment_id):
     df = pd.read_sql(text("""
@@ -114,26 +98,8 @@ def find_buoy_timestamp(storm_timestamp, buoy_id, deployment_id):
                                AND (:storm_timestamp + INTERVAL '15 minutes')  
         AND b.buoy_id = :buoy_id  
         AND b.deployment_id = :deployment_id
-    """), conn_eng, params={"storm_timestamp": storm_timestamp, "buoy_id": int(buoy_id), "deployment_id": str(deployment_id)})
+    """), engine, params={"storm_timestamp": storm_timestamp, "buoy_id": int(buoy_id), "deployment_id": str(deployment_id)})
     return df
-
-def find_stormtracks_with_timestamp(buoy_timestamp):
-    df = pd.read_sql(text("""
-        SELECT st.id, st.hurdat_storm_id, st.timestamp, st.lat, st.lon, st.wind_speed, st.pressure, st.heading, st.speed, st.storm_type, s.storm_name
-        FROM storms.storm_tracks st
-        JOIN storms.storms s on st.hurdat_storm_id = s.hurdat_storm_id
-        WHERE :buoy_timestamp BETWEEN (st.timestamp - INTERVAL '15 minutes')
-                                  AND (st.timestamp + INTERVAL '15 minutes')    
-    """), conn_eng, params={"buoy_timestamp": buoy_timestamp})   
-    return df
-
-def get_storm_name(hurdat_storm_id):
-    df = pd.read_sql(text("""
-    SELECT s.storm_name
-    FROM storms.storms s
-    WHERE s.hurdat_storm_id = :hurdat_storm_id                      
-    """), conn_eng, params={"hurdat_storm_id": hurdat_storm_id})
-    return df['storm_name']    
 
 def find_storms_within_timestamps(start_datetime,end_datetime):
     df = pd.read_sql(text("""
@@ -142,7 +108,7 @@ def find_storms_within_timestamps(start_datetime,end_datetime):
         JOIN storms.storms s ON st.hurdat_storm_id = s.hurdat_storm_id
         WHERE st.timestamp BETWEEN (:start_datetime - INTERVAL '15 minutes')
                               AND (:end_datetime + INTERVAL '15 minutes')
-    """), conn_eng, params={"start_datetime": start_datetime, "end_datetime": end_datetime})
+    """), engine, params={"start_datetime": start_datetime, "end_datetime": end_datetime})
     return df
 
 def update_storm_match(cur, time_step_id, hurdat_storm_id, dist, storm_timestamp):
@@ -150,7 +116,10 @@ def update_storm_match(cur, time_step_id, hurdat_storm_id, dist, storm_timestamp
         INSERT INTO storms.storm_matches
         (time_step_id, hurdat_storm_id, storm_distance_km, storm_track_time)
         VALUES %s
-        ON CONFLICT (time_step_id, hurdat_storm_id) DO NOTHING;
+        ON CONFLICT (time_step_id, hurdat_storm_id) DO UPDATE
+        SET storm_distance_km = EXCLUDED.storm_distance_km,
+            storm_track_time = EXCLUDED.storm_track_time
+        WHERE EXCLUDED.storm_distance_km < storm_matches.storm_distance_km;
     """, [(time_step_id, hurdat_storm_id, dist, storm_timestamp)
     ])
 
@@ -160,7 +129,7 @@ def update_buoy_time_steps(buoy_df, storm_row, dist):
         if col not in buoy_df.columns:
             buoy_df[col] = None'''
 
-    storm_name = get_storm_name(storm_row['hurdat_storm_id']).iloc[0]
+    storm_name = storm_row['storm_name']
     buoy_df['storm_name'] = storm_name
     buoy_df['storm_type'] = storm_row['storm_type']
     buoy_df['storm_heading_deg'] = storm_row['heading']
@@ -178,7 +147,20 @@ def haversine_km(lat1, lon1, lat2, lon2):
     a = sin(dlat/2)**2 + cos(radians(lat1)) * cos(radians(lat2)) * sin(dlon/2)**2
     return 2 * R * atan2(sqrt(a), sqrt(1 - a))  
 
+def calculate_heading(lat1, lon1, lat2, lon2):
+    """Bearing from the first point TOWARD the second, degrees from north."""
+    dlon = radians(lon2 - lon1)
+    lat1, lat2 = radians(lat1), radians(lat2)
+    x = sin(dlon) * cos(lat2)
+    y = cos(lat1)*sin(lat2) - sin(lat1)*cos(lat2)*cos(dlon)
+    return (degrees(atan2(x, y)) + 360) % 360
+
 def update_time_steps_table(cur, row_to_update, storm_name, time_step_id):
+    """Label a timestep with this storm unless a closer one is already there.
+
+    Every storm in range stays in storm_matches; dirspec.storm_context
+    summarises them.
+    """
     cur.execute("""
         UPDATE dirspec.time_steps ts
         SET storm_name = %s,
@@ -189,7 +171,8 @@ def update_time_steps_table(cur, row_to_update, storm_name, time_step_id):
             storm_section_9 = %s,
             hurdat_storm_id = %s,
             is_storm = %s
-        WHERE ts.id = %s;
+        WHERE ts.id = %s
+          AND (ts.storm_distance_km IS NULL OR ts.storm_distance_km > %s);
     """, (
         storm_name,
         row_to_update['storm_type'], 
@@ -199,5 +182,6 @@ def update_time_steps_table(cur, row_to_update, storm_name, time_step_id):
         row_to_update['storm_section_9'], 
         row_to_update['hurdat_storm_id'], 
         row_to_update['is_storm'],
-        time_step_id
+        time_step_id,
+        row_to_update['storm_distance_km']
     ))

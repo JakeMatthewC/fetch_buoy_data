@@ -91,7 +91,7 @@ COMMENT ON COLUMN dirspec.time_steps.source IS 'Ingest path: "noaa-year" (NDBC h
 COMMENT ON COLUMN dirspec.time_steps.met_source IS 'Origin of the wind/pressure/temperature fields: "buoy" for NDBC, "ERA5" for CDIP stations.';
 
 COMMENT ON COLUMN dirspec.time_steps.is_storm IS 'TRUE when a HURDAT2 track point fell within the match radius of this timestep.';
-COMMENT ON COLUMN dirspec.time_steps.storm_name IS 'Name of the matched storm.';
+COMMENT ON COLUMN dirspec.time_steps.storm_name IS 'Name of the closest storm in range. The other storm_* columns describe the same storm; dirspec.storm_context has the second closest.';
 COMMENT ON COLUMN dirspec.time_steps.storm_type IS 'HURDAT2 system status at the matched track point (HU, TS, TD, EX, ...).';
 COMMENT ON COLUMN dirspec.time_steps.storm_heading_deg IS
   'Direction the storm is moving TOWARD, degrees true. NOTE: this is the opposite convention from every wave and wind direction in this schema, which are "from" directions. Derived as the great-circle bearing between consecutive HURDAT2 track points.';
@@ -113,7 +113,7 @@ COMMENT ON COLUMN dirspec.spectra_parameters.frequency IS 'Bin centre frequency,
 COMMENT ON COLUMN dirspec.spectra_parameters.bandwidth IS
   'Width of this frequency bin, Hz (0.005, 0.01 or 0.02 depending on the band). Bins are contiguous and tile 0.030-0.495 Hz. Multiply by energy_density to integrate the spectrum.';
 COMMENT ON COLUMN dirspec.spectra_parameters.energy_density IS
-  'Non-directional spectral energy density E(f), m^2/Hz. For CDIP, interpolated onto the NDBC bins as energy (E*df) and then divided back out by bandwidth.';
+  'Non-directional spectral energy density E(f), m^2/Hz. For CDIP, the density itself is linearly interpolated onto the NDBC bins.';
 COMMENT ON COLUMN dirspec.spectra_parameters.alpha1 IS
   'First-harmonic mean wave direction for this frequency bin, degrees true, direction the waves are coming FROM (meteorological). Same convention as time_steps.mwd. NDBC swdir; for CDIP, degrees(atan2(b1, a1)).';
 COMMENT ON COLUMN dirspec.spectra_parameters.alpha2 IS

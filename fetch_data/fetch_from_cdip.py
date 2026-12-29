@@ -11,6 +11,7 @@ from scipy.interpolate import interp1d
 import data.query as q
 import config.config as c
 from fetch_data.fetch_from_era5 import fetch_from_era5
+from processes.resample import resample_energy_density
 
 def fetch_cdip_file(station_id: int, deployment: int, cdip_output_file: str = None) -> xr.Dataset | None:
     """
@@ -45,7 +46,7 @@ def fetch_cdip_file(station_id: int, deployment: int, cdip_output_file: str = No
 
 def fetch_from_cdip(station_id: int, deployment: int) -> xr.Dataset | None:   
     # set local location for the raw data
-    cdip_output_file= rf"{c.cdip_path}\{station_id}\cdip_{station_id}_d{deployment:02d}.nc"
+    cdip_output_file= f"{c.cdip_path}/{station_id}/cdip_{station_id}_d{deployment:02d}.nc"
 
     # attempt to fetch from local and pull from THREDDS if not found
     ds = fetch_cdip_file(station_id, deployment, cdip_output_file)
@@ -102,18 +103,13 @@ def fetch_from_cdip(station_id: int, deployment: int) -> xr.Dataset | None:
             tide = np.full(len(timestamp), np.nan)
 
         # --- Directional Spectra Components ---
-        bandwidth_cdip = ds['waveBandwidth'].values
         Ef_cdip = ds['waveEnergyDensity'].values               # shape: (ntime, nfreq)
         wave_a1 = ds['waveA1Value'].values                     # shape: (ntime, nfreq)
         wave_a2 = ds['waveA2Value'].values
         wave_b1 = ds['waveB1Value'].values
         wave_b2 = ds['waveB2Value'].values
         
-        # use energy-weighted interp for Ef
-        E_cdip = Ef_cdip * bandwidth_cdip
-        interp_E = interp1d(freq_cdip, E_cdip, axis=1, bounds_error=False, fill_value=0)
-        E_noaa_bins = interp_E(c.noaa_freqs)
-        Ef_interp = E_noaa_bins / c.noaa_bandwidths
+        Ef_interp = resample_energy_density(freq_cdip, Ef_cdip, c.noaa_freqs)
 
         # non-energy weighted for fourier
         a1_interp = interp1d(freq_cdip, wave_a1, axis=1, bounds_error=False, fill_value=0)
@@ -145,7 +141,9 @@ def fetch_from_cdip(station_id: int, deployment: int) -> xr.Dataset | None:
                 arr[:, out_of_band] = np.nan
 
         # energy-weighted fourier, unused. CAUTION if re-enabling: still contains
-        # both bugs fixed above -- a spurious math->met rotation, and no 0.5 on alpha2.
+        # the bugs fixed above -- a spurious math->met rotation, no 0.5 on alpha2,
+        # and Ef_interp built from E*df (see processes/resample.py). It also needs
+        # bandwidth_cdip = ds['waveBandwidth'].values.
         '''
         # create energy-weighted values for interpolation
         E_cdip = Ef_cdip * bandwidth_cdip

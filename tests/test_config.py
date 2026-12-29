@@ -63,3 +63,11 @@ def test_direction_grid_is_a_full_five_degree_circle():
     assert len(c.directional_pnts_deg) == 72
     assert c.directional_pnts_deg[0] == 0
     assert c.directional_pnts_deg[-1] == 355
+
+
+def test_every_connection_runs_in_utc():
+    """The bug: storm tracks carry no zone and were read in the server's local time."""
+    from sqlalchemy.engine import make_url
+    import config.db as db
+    assert db.conn_params()["options"] == "-c timezone=UTC"
+    assert make_url(db.conn_str()).query["options"] == "-c timezone=UTC"
