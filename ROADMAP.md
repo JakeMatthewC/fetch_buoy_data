@@ -6,32 +6,26 @@ Covers this repo and DirSpec. Update it when a step is finished or the plan chan
 direction where only wave energy is measured
 ([DirSpec #10](https://github.com/JakeMatthewC/DirSpec/issues/10)).
 
-## Now: check the December 2026 fixes on real data
-Tested on synthetic data only. Two branches, the second built on the first:
+## Now: finish the December 2026 fixes
+Merged and rebuilt on 2026-12-29, and checked on real data.
 
-- `claude/laughing-tesla-sn7nai` (all three repos): CDIP energy too low above 0.35 Hz,
-  December ENSO a year late, -999 stored as ENSO, storm times read as local time, viewer
-  mixing stations that share a deployment number, HURDAT2 matching crash.
-- `claude/merge-hurdat2` (this repo and `fetch_hurdat2_data`): storm import moved here,
-  timesteps labelled with the closest storm, `dirspec.storm_context` view, distant swell
-  sources.
+| Check | Before | After |
+|---|---|---|
+| CDIP `hm0` vs `wvht`, station 134 | 4.9% low | 1.2% low |
+| Same, station 244 (measures up to 1 Hz) | 24% low | 4.4% low |
+| December 2020 ENSO | +0.25 | -1.20 |
+| Storm matches agreeing with an independent calculation | 2,259 of 2,576 | 2,576 of 2,576 |
 
-Merge both before the rebuild, so the data is only rebuilt once.
+Row counts did not change (296,907 timesteps), and NOAA rows changed only in December ENSO.
+Station 157 `hm0` is now 0.7% high instead of 1.1% low: CDIP's own spectrum there
+integrates to about 1% above its published height.
 
-- [ ] `python -m pytest` in each repo
-- [ ] `SHOW timezone;` in Postgres. If it is not UTC, existing storm labels are hours off.
-- [ ] CDIP smoke test, then compare `hm0` with the published `wvht`. The gap should be
-      smaller than before, most clearly in short-period seas.
-- [ ] Merge `claude/laughing-tesla-sn7nai`, then `claude/merge-hurdat2`
-- [ ] `python scripts/import_storms.py --dry-run`. Expect no new storms if the 1851-2024
-      file is already loaded.
-- [ ] Back up the database
-- [ ] Run `scripts/migrate_storm_context.sql` (adds a view, changes no data)
-- [ ] `python scripts/reingest.py --clear` (about an hour)
-- [ ] `python scripts/validate_spectra.py --sample 5000`
-- [ ] `python scripts/check_swell_sources.py` on an Atlantic or Gulf station over a
-      hurricane season. "error" should be clearly below "chance". If it is not, do not use
-      swell sources as ML inputs.
+- [ ] Decide whether to use swell sources as ML inputs. August-October, median error
+      against chance: clearly better at 8-13 s on the Atlantic side (44014: 13 vs 33
+      degrees at 10.8 s), no better than chance at 42055, and worse than chance above
+      about 13 s at 144.
+- [ ] Load the five CDIP deployments that each need one more ERA5 month:
+      143 d32, 144 d17, 150 d16, 171 d06, 265 d04
 - [ ] Archive `fetch_hurdat2_data` on GitHub
 
 ## Next
