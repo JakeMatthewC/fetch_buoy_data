@@ -27,14 +27,17 @@ frequency, which storms up to 3,000 km away could have sent the waves, allowing 
 travel time and land. It is computed on demand, not stored. Do not widen `is_storm` to
 cover this; it means "a storm was nearby".
 
-Working sources: `noaa-year` and `cdip`. `noaa-rt` and `noaa-api` stop with
-NotImplementedError because they return no `deployment_id`.
+Sources: `noaa-year`, `cdip`, and for the last 45 days `noaa-api` (download, save, load)
+and `noaa-rt` (load files `noaa-api` saved, by date). Realtime rows have
+`source = 'noaa-rt'`; loading the yearly file replaces them. Stations that CDIP runs use
+other frequency bins in realtime and are refused; use `cdip`.
 
 ## Commands
 ```
 pip install -r requirements.txt
 python -m pytest                      # no database, network or .env needed
 python scripts/smoke_test.py --type cdip --station 134 --deployment 14
+python scripts/smoke_test.py --type noaa-api --station 42055
 python scripts/validate_spectra.py    # read-only checks on the database
 python scripts/check_viewer_parity.py --viewer ../DirSpec/wave_viewer
 python scripts/reingest.py --dry-run
@@ -54,6 +57,9 @@ Each of these has caused a real bug that produced plausible-looking output.
 - **`alpha2` is a half angle:** `a2 = r2*cos(2*alpha2)`.
 - **`r1`/`r2` are 0-1.** NDBC historical files scale them by 100; the realtime feed
   does not.
+- **Realtime and yearly files can stamp the same observation 10 minutes apart** (42055:
+  :20/:50 against :10/:40), so match them by period (`remove_realtime` in
+  `data/query.py`), never by timestamp.
 - **99 can be real data.** It is a valid bearing and a valid scaled r value. Mask fill
   values per column (`mask_stdmet_sentinels`).
 - **Interpolate energy density, never energy per bin** (`processes/resample.py`).

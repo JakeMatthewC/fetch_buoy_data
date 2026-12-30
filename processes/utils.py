@@ -202,7 +202,40 @@ def date_chunks(start_date, end_date, days=30):
         start = chunk_end + timedelta(days=1)
     return chunks
 
-def get_tidal_data(df_txt, deployment):
+def request_tide(station, product, begin, end):
+    """Water level in metres above MLLW, columns t and v. Empty if there is none."""
+    params = {
+        "station": f"{station}",
+        "begin_date": begin,
+        "end_date": end,
+        "product": product,
+        "datum": "MLLW",
+        "units": "metric",
+        "format": "json",
+        "time_zone": "gmt"
+    }
+    response = requests.get("https://api.tidesandcurrents.noaa.gov/api/prod/datagetter",
+                            params=params, timeout=60)
+    data = pd.DataFrame(response.json().get("data", []), columns=['t', 'v'])
+    data['t'] = pd.to_datetime(data['t'])
+    data['v'] = pd.to_numeric(data['v'], errors='coerce')
+    return data.dropna()
+
+def get_realtime_tide(station, chunks):
+    """Verified hourly heights, topped up with preliminary readings after they end.
+
+    NOAA verifies tides monthly, so the latest weeks only exist as preliminary
+    6-minute readings. Returns (tide_df, time of the last verified height).
+    """
+    verified = pd.concat([request_tide(station, 'hourly_height', b, e) for b, e in chunks])
+    prelim = pd.concat([request_tide(station, 'water_level', b, e) for b, e in chunks])
+    last_verified = verified['t'].max()          # NaT if nothing is verified yet
+    if pd.notna(last_verified):
+        prelim = prelim[prelim['t'] > last_verified]
+    prelim = prelim[prelim['t'].dt.minute == 0]   # hourly, like the verified product
+    return pd.concat([verified, prelim], ignore_index=True), last_verified
+
+def get_tidal_data(df_txt, deployment, realtime=False):
     with open(c.stations_path, 'r') as f:
         stations = json.load(f)['stations']
 
@@ -239,7 +272,18 @@ def get_tidal_data(df_txt, deployment):
     cache_file = f"{c.tidal_path}/{tide_station_id}/tide_{tide_station_id}_{begin_date}_{end_date}.csv"
     os.makedirs(os.path.dirname(cache_file), exist_ok=True)
 
-    if os.path.exists(cache_file):
+    last_verified = None
+    if realtime:
+        # not cached: the preliminary part is replaced once NOAA verifies it
+        tide_df, last_verified = get_realtime_tide(
+            tide_station_id, date_chunks(begin_date, end_date, days=29))
+        if tide_df.empty:
+            # NDBC drops these records after 45 days, so keep them without a tide
+            print(f"No tide data yet from station {tide_station_id}; leaving tide empty.")
+            df_txt['tide'] = np.nan
+            return df_txt
+
+    elif os.path.exists(cache_file):
         print(f"Loading cached tide data: {cache_file}")
         tide_df = pd.read_csv(cache_file, parse_dates=['t'])
 
@@ -249,22 +293,8 @@ def get_tidal_data(df_txt, deployment):
 
         all_data = []
         for begin, end in chunks:
-            # make api call for tidal data
-            params = {
-                "station": f"{tide_station_id}",
-                "begin_date": begin,
-                "end_date": end,
-                "product": "hourly_height",
-                "datum": "MLLW",
-                "units": "metric",
-                "format": "json",
-                "time_zone": "gmt"
-            }
-
-            response = requests.get("https://api.tidesandcurrents.noaa.gov/api/prod/datagetter", params=params)
-            chunk_data = response.json().get("data", [])
-            if chunk_data:
-                chunk_df = pd.DataFrame(chunk_data)
+            chunk_df = request_tide(tide_station_id, "hourly_height", begin, end)
+            if not chunk_df.empty:
                 all_data.append(chunk_df)
 
         if not all_data:
@@ -272,12 +302,8 @@ def get_tidal_data(df_txt, deployment):
                 f"No tide data returned for station {tide_station_id} between "
                 f"{begin_date} and {end_date}; cannot fill time_steps.tide.")
 
-        if all_data:
-            tide_df = pd.concat(all_data, ignore_index=True)
-            tide_df['t'] = pd.to_datetime(tide_df['t'])
-            tide_df['v'] = pd.to_numeric(tide_df['v'], errors='coerce')
-            tide_df = tide_df.dropna(subset=['v'])
-            tide_df[['t', 'v']].to_csv(cache_file, index=False)
+        tide_df = pd.concat(all_data, ignore_index=True)
+        tide_df.to_csv(cache_file, index=False)
 
     # NOAA tide data (hourly)
     tide_df['t'] = pd.to_datetime(tide_df['t'])
@@ -301,5 +327,12 @@ def get_tidal_data(df_txt, deployment):
     df_txt['tide'] = tide_at_buoy_times.values
     df_txt['tide_source'] = tide_station_id
     df_txt['tide_method'] = "auto"
+    if realtime:
+        # interpolate() repeats the last height for ever, so stop an hour after it
+        late = buoy_times > tide_series.index.max() + timedelta(hours=1)
+        df_txt.loc[late, ['tide', 'tide_source', 'tide_method']] = None
+        unverified = (~late if pd.isna(last_verified)
+                      else ~late & (buoy_times > last_verified.tz_localize('UTC')))
+        df_txt.loc[unverified, 'tide_method'] = "auto-preliminary"
 
     return df_txt

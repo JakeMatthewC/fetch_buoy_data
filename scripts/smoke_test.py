@@ -7,6 +7,7 @@ scripts/validate_spectra.py against the result.
 
     python scripts/smoke_test.py                      # NOAA station 42055, 2024, 120 timesteps
     python scripts/smoke_test.py --station 41010 --limit 300
+    python scripts/smoke_test.py --type noaa-api --station 42055   # live realtime files
     python scripts/smoke_test.py --keep                # leave the scratch DB for inspection
 
 Nothing touches the production database except two read-only COPY statements
@@ -89,8 +90,10 @@ def build_scratch_db(source_params, year):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--station", default="42055")
-    ap.add_argument("--year", default="2024")
-    ap.add_argument("--type", default="noaa-year", choices=["noaa-year", "cdip"],
+    ap.add_argument("--year", default="2024",
+                    help="year; for noaa-rt the date the files were saved, e.g. 2025-06-29")
+    ap.add_argument("--type", default="noaa-year",
+                    choices=["noaa-year", "noaa-rt", "noaa-api", "cdip"],
                     help="which fetcher to exercise")
     ap.add_argument("--deployment", type=int, default=None,
                     help="CDIP deployment number (required for --type cdip)")
@@ -100,7 +103,7 @@ def main():
 
     source_params = db.conn_params()
     log(f"source database: {source_params['host']}/{source_params['dbname']}")
-    scratch_params = build_scratch_db(source_params, args.year)
+    scratch_params = build_scratch_db(source_params, args.year[:4])
 
     # point the whole pipeline at the scratch DB *before* importing anything that
     # opens a connection at import time (config.config, data.query, storm_buoy_match)
