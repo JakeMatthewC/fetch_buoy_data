@@ -84,15 +84,10 @@ def era5_gaps(station, deployment):
         ds = xr.open_dataset(path)
         t = pd.to_datetime(ds["waveTime"].values, unit="s")
         ds.close()
-        # fetch_from_cdip asks for one month PAST the end of the deployment, so the
-        # range has to match or this reports "OK" for one that still hits the API.
-        last = t.max().replace(day=1) + pd.offsets.MonthBegin(1)
-        need, cur = set(), t.min().replace(day=1)
-        while cur <= last:
-            need.add(cur.strftime("%Y%m"))
-            cur = cur + pd.offsets.MonthBegin(1)
-        have = {os.path.basename(x)[-9:-3]
-                for x in glob.glob(os.path.join(ERA5_ROOT, station, "*.nc"))}
+        # must match months_covered() and the zip cache used in fetch_from_cdip
+        need = set(pd.period_range(t.min(), t.max(), freq="M").strftime("%Y%m"))
+        have = {os.path.basename(x)[-10:-4]
+                for x in glob.glob(os.path.join(ERA5_ROOT, station, "zips", "*.zip"))}
         return sorted(need - have)
     except Exception:
         return []

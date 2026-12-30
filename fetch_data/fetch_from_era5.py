@@ -1,4 +1,5 @@
 import cdsapi
+import math
 import netCDF4
 import numpy as np
 import os
@@ -6,6 +7,21 @@ import pandas as pd
 import shutil
 import xarray as xr
 import zipfile
+
+def era5_box(lat, lon, step=0.25):
+    """[N, W, S, E] of the ERA5 grid cell around a point.
+
+    The API rejects an area with no grid point inside it, so a buoy's exact
+    position cannot be requested directly.
+    """
+    south, west = math.floor(lat / step) * step, math.floor(lon / step) * step
+    return [south + step, west, south, west + step]
+
+def at_buoy(ds, lat, lon):
+    """Interpolate a gridded ERA5 dataset to the buoy. Older cached files hold one point."""
+    if ds.sizes.get('latitude', 1) == 1 and ds.sizes.get('longitude', 1) == 1:
+        return ds
+    return ds.interp(latitude=lat, longitude=lon)
 
 def fetch_from_era5(station_id, era5_start_time, lat, lon, era5_output_file, era5_zip_output_file):
     # see if the file is already saved local
@@ -17,7 +33,8 @@ def fetch_from_era5(station_id, era5_start_time, lat, lon, era5_output_file, era
         # list of hours, 24 hour reporting from era5
         year = [f"{era5_start_time.year}"]
         month = [f"{era5_start_time.month:02d}"]
-        day = [f"{d:02d}" for d in range(1, 32)]
+        days = pd.Period(era5_start_time, freq='M').days_in_month
+        day = [f"{d:02d}" for d in range(1, days + 1)]
         hours = [f"{h:02d}:00" for h in range(24)]  # ERA5 gives full hourly data  
 
         # ERA5 API request
@@ -26,7 +43,8 @@ def fetch_from_era5(station_id, era5_start_time, lat, lon, era5_output_file, era
             'reanalysis-era5-single-levels',
             {
                 'product_type': 'reanalysis',
-                'format': 'netcdf',
+                'data_format': 'netcdf',
+                'download_format': 'zip',
                 'variable': [
                     '10m_u_component_of_wind',
                     '10m_v_component_of_wind',
@@ -38,7 +56,7 @@ def fetch_from_era5(station_id, era5_start_time, lat, lon, era5_output_file, era
                 'month': month,
                 'day': day,
                 'time': hours,
-                'area': [lat, lon, lat, lon],  # [N, W, S, E] = point location
+                'area': era5_box(lat, lon),  # [N, W, S, E]
             },
             era5_zip_output_file # save to local path
         )
@@ -70,7 +88,7 @@ def fetch_from_era5(station_id, era5_start_time, lat, lon, era5_output_file, era
             datasets.append(ds_tmp.load())
 
     # merge the files
-    ds = xr.merge(datasets)
+    ds = at_buoy(xr.merge(datasets), lat, lon)
 
     # save the combined nc file to the station folder
     ds.to_netcdf(era5_output_file)
