@@ -20,12 +20,15 @@ Row counts did not change (296,907 timesteps), and NOAA rows changed only in Dec
 Station 157 `hm0` is now 0.7% high instead of 1.1% low: CDIP's own spectrum there
 integrates to about 1% above its published height.
 
-- [ ] Decide whether to use swell sources as ML inputs. August-October, median error
-      against chance: clearly better at 8-13 s on the Atlantic side (44014: 13 vs 33
-      degrees at 10.8 s), no better than chance at 42055, and worse than chance above
-      about 13 s at 144.
-- [ ] Load the five CDIP deployments that each need one more ERA5 month:
-      143 d32, 144 d17, 150 d16, 171 d06, 265 d04
+- [x] Check the ERA5 wind stored with CDIP records. It matches the raw files, and against
+      measured wind at nearby NOAA stations the best time shift is 0-1 h (median
+      direction error 9-12 degrees), so there is no timezone error.
+- [x] Fill the 154 CDIP records with no wind, all at 23:30 on the last day of a month
+      (2026-12-30)
+- [ ] Confirm the new ERA5 request with a real download. Copernicus rejects the old one.
+- [ ] Load the five remaining CDIP deployments. Four need one more ERA5 month:
+      143 d32, 150 d16, 171 d06, 265 d04. 144 d17 has no records in its missing month,
+      so it needs none.
 - [ ] Archive `fetch_hurdat2_data` on GitHub
 
 ## Next
@@ -49,3 +52,8 @@ tracing), and the viewer improvements in #1-#8.
 - D(theta) is computed on demand, not stored. The stored copy drifted from the viewer.
 - ML targets are the measured Fourier values, not D(theta), which is derived from them.
 - ML tests hold out whole stations and storms. Neighbouring timesteps are near-copies.
+- Swell sources are left out of the ML inputs for now (2026-12-29). August-October, median
+  error against chance: clearly better at 8-13 s on the Atlantic side (44014: 13 vs 33
+  degrees at 10.8 s), no better at 42055, worse above about 13 s at 144.
+- Send Copernicus one request at a time. Parallel or repeated invalid requests can get the
+  account disabled.
