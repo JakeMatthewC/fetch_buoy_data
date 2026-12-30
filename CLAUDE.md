@@ -79,6 +79,8 @@ skips existing rows, so correcting stored values needs `--clear`.
 
 ## Working here
 - Work on a branch, one topic each. The owner reviews and merges.
+- CI runs the tests and the parity check on every push. To change `directional.py`, use
+  the same branch name in both repos so the two branches are compared with each other.
 - A bug fix comes with a test that fails on the old code.
 - Check science changes against something independent, such as the provider's published
   wave height or direction, not only against our own output.
