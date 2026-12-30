@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m pytest
+
+  # processes/directional.py in fetch_buoy_data and wave_viewer/utils/directional.py
+  # in DirSpec must hold the same maths. Fails when they differ.
+  direction-parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OTHER_REPO: https://github.com/JakeMatthewC/DirSpec
+      BRANCH: ${{ github.head_ref || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: fetch_buoy_data
+      # A change to the maths needs a branch in each repo. Give both the same name
+      # and they are checked against each other; otherwise main is used.
+      - name: Get DirSpec
+        run: |
+          if [ -n "$(git ls-remote "$OTHER_REPO" "refs/heads/$BRANCH")" ]; then
+            ref="$BRANCH"
+          else
+            ref=main
+          fi
+          echo "Comparing with DirSpec branch: $ref"
+          git clone --depth 1 --branch "$ref" "$OTHER_REPO" DirSpec
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install numpy
+      - run: python fetch_buoy_data/scripts/check_viewer_parity.py --viewer DirSpec/wave_viewer
