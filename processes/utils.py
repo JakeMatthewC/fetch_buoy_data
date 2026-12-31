@@ -246,7 +246,11 @@ def request_tide(station, product, begin, end):
     }
     response = requests.get("https://api.tidesandcurrents.noaa.gov/api/prod/datagetter",
                             params=params, timeout=60)
-    data = pd.DataFrame(response.json().get("data", []), columns=['t', 'v'])
+    reply = response.json()
+    error = reply.get("error", {}).get("message", "")
+    if error and "No data was found" not in error:
+        raise RuntimeError(f"Tide request for station {station} from {begin} failed: {error}")
+    data = pd.DataFrame(reply.get("data", []), columns=['t', 'v'])
     data['t'] = pd.to_datetime(data['t'])
     data['v'] = pd.to_numeric(data['v'], errors='coerce')
     return data.dropna()
@@ -328,9 +332,10 @@ def get_tidal_data(df_txt, deployment, realtime=False):
                 all_data.append(chunk_df)
 
         if not all_data:
-            raise RuntimeError(
-                f"No tide data returned for station {tide_station_id} between "
-                f"{begin_date} and {end_date}; cannot fill time_steps.tide.")
+            # the gauge may be newer than the buoy record (8779749 started in 2016)
+            print(f"Tide station {tide_station_id} has no data for this period; leaving tide empty.")
+            df_txt['tide'] = np.nan
+            return df_txt
 
         tide_df = pd.concat(all_data, ignore_index=True)
         tide_df.to_csv(cache_file, index=False)
@@ -357,6 +362,11 @@ def get_tidal_data(df_txt, deployment, realtime=False):
     df_txt['tide'] = tide_at_buoy_times.values
     df_txt['tide_source'] = tide_station_id
     df_txt['tide_method'] = "auto"
+
+    # interpolate() draws a straight line across a gauge outage; leave those empty
+    near = tide_series.index.unique().get_indexer(
+        pd.DatetimeIndex(buoy_times), method='nearest', tolerance=pd.Timedelta('90min')) >= 0
+    df_txt.loc[~near, ['tide', 'tide_source', 'tide_method']] = None
     if realtime:
         # interpolate() repeats the last height for ever, so stop an hour after it
         late = buoy_times > tide_series.index.max() + timedelta(hours=1)
