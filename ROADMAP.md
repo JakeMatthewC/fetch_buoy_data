@@ -34,6 +34,9 @@ integrates to about 1% above its published height.
       (2026-12-31): 347,970 records, matching the count expected from the files. The
       database now holds 70 deployments and 717,366 timesteps, and all 6,220 storm matches
       agree with the independent calculation.
+- [x] Load the 2025 NOAA yearly files for the same five stations (2026-12-31): 75,962
+      records. The database now holds 75 deployments and 793,328 timesteps, and all 6,562
+      storm matches agree with the independent calculation.
 - [ ] Archive `fetch_hurdat2_data` on GitHub
 - [x] Import the 13 storms of 2025 (2026-12-31) from NOAA's 2025 HURDAT2 file. Checked on
       a copy with 41010's 2025 file: all 86 matches agree with an independent calculation.
@@ -96,3 +99,5 @@ tracing), and the viewer improvements in #1-#8.
   then a week's gap before normal seas. The buoy was probably in port. Leave them out.
 - 42001 has no direction data for most of 2015, so only 724 records were loaded that year.
 - 42055 has no wind for 6,978 records (parts of 2019, 2020 and 2023). It is missing at NOAA.
+- 41008 has no wind for 1,391 records in 2025, also missing at NOAA.
+- In 2025, 41010 ends on 31 July and 42001 starts on 13 March, so neither covers the year.
