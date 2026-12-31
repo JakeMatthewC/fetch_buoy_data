@@ -1,6 +1,6 @@
 import pandas as pd
 import config.config as c
-import data.query as q
+from fetch_data.noaa_positions import save_noaa_deployment
 
 def fetch_from_year(station_id, date):
     from fetch_data.fetch_save_year_files import download_noaa_year_txt
@@ -53,40 +53,7 @@ def fetch_from_year(station_id, date):
     df_txt, df_data_spec, df_swdir, df_swdir2, df_swr1, df_swr2 = u.keep_common_times(
         [df_txt, df_data_spec, df_swdir, df_swdir2, df_swr1, df_swr2])
 
-    row = u.get_noaa_station_row(station_id)
-
-    meta_buoy = {
-        'station_id': station_id,
-        # .iloc[0] (positional), not [0] (label-based): get_noaa_station_row returns
-        # a .loc[] slice that keeps the original index, so station 42001 sits at
-        # label 139 and row['name'][0] raises KeyError.
-        'name': str(row['name'].iloc[0]),
-        'project': 'NOAA'
-    }
-
-    cur = c.conn.cursor()
-    q.insert_buoy(cur, meta_buoy)
-    c.conn.commit()
-
-    # save to buoy deployments table
-    buoy_id = q.get_buoy_id(str(station_id))
-    buoy_id = buoy_id.loc[0,'id']
-
-    timestamps = df_txt['datetime']
     deployment_id = f"NOAA-{station_id}-{date}"
-    buoy_deploy = {
-        'buoy_id': buoy_id,
-        'deployment_id': deployment_id,
-        'start_time': timestamps.min(),
-        'end_time': timestamps.max(),
-        # one-element Series; float() on one warns and will raise in a later pandas
-        'latitude': float(row['lat'].iloc[0]),
-        'longitude': float(row['lon'].iloc[0]),
-        'deployment_type': 'NOAA',
-        'depth': None
-    }
-
-    q.insert_deployment(cur, buoy_deploy)
-    c.conn.commit()
+    save_noaa_deployment(station_id, deployment_id, df_txt['datetime'])
 
     return df_txt, df_data_spec, df_swdir, df_swdir2, df_swr1, df_swr2, deployment_id

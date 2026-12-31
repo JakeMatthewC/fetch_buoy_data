@@ -58,7 +58,8 @@ integrates to about 1% above its published height.
 
 ## Later
 DirSpec issues #12 (sensor faults), #13 (forecasting), #14 (storm response), #15 (swell
-tracing), and the viewer improvements in #1-#8.
+tracing), and the viewer improvements in #1-#8. Make the wording of `docs/` generic instead
+of naming the owner.
 
 ## Decisions
 - Nearby storms (400 km, `is_storm`) and distant swell sources (3,000 km, by frequency and
@@ -91,6 +92,12 @@ tracing), and the viewer improvements in #1-#8.
   December, and January 2018, and its nearest gauge is 535 km away.
 - NOAA's 2025 storm file reanalysed 1971-1975 and renumbered some storms. We keep the older
   version of those seasons, since there is no buoy data for them; the importer skips them.
+
+- NOAA positions come from NDBC's dated station history (`stationmetadata.xml`), not its
+  current station list. The current list put 42055 up to 18 km off before March 2023, and
+  the other stations up to 4.3 km off. A year in which a buoy moved has a row per position.
+- The viewer starts from a date and time and shows the buoys with a record within 30 minutes
+  of it, because buoys do not report at the same minute (DirSpec PR 18).
 
 ## Known limits for the ML dataset
 - 171 (CDIP) and 44014 (NOAA) are 1.3 km apart, so they must be on the same side of the

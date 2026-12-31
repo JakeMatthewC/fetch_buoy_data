@@ -6,6 +6,7 @@ import pandas as pd
 import config.config as c
 import data.query as q
 import processes.utils as u
+from fetch_data.noaa_positions import save_noaa_deployment
 
 RT_EXTS = ('txt', 'data_spec', 'swdir', 'swdir2', 'swr1', 'swr2')
 
@@ -30,7 +31,7 @@ def fetch_from_rt(station_id, date):
 
     deployment_id = f"NOAA-{station_id}-rt"
     if len(dfs['txt']):
-        save_deployment(station_id, deployment_id, dfs['txt']['datetime'])
+        save_noaa_deployment(station_id, deployment_id, dfs['txt']['datetime'])
 
     return (dfs['txt'], dfs['data_spec'], dfs['swdir'], dfs['swdir2'], dfs['swr1'], dfs['swr2'],
             deployment_id)
@@ -73,26 +74,3 @@ def _spectral_table(raw, ext, station_id):
 
     times = u.datetime_dfs(raw.iloc[:, :5].copy(), station_id)
     return pd.concat([times, values], axis=1)
-
-
-def save_deployment(station_id, deployment_id, timestamps):
-    row = u.get_noaa_station_row(station_id)
-    if row.empty:
-        raise ValueError(f"Station {station_id} is not in {c.noaa_stations_path}.")
-
-    cur = c.conn.cursor()
-    q.insert_buoy(cur, {'station_id': station_id, 'name': str(row['name'].iloc[0]),
-                        'project': 'NOAA'})
-    c.conn.commit()
-    buoy_id = q.get_buoy_id(str(station_id)).loc[0, 'id']
-    q.extend_deployment(cur, {
-        'buoy_id': buoy_id,
-        'deployment_id': deployment_id,
-        'start_time': timestamps.min(),
-        'end_time': timestamps.max(),
-        'latitude': float(row['lat'].iloc[0]),
-        'longitude': float(row['lon'].iloc[0]),
-        'deployment_type': 'NOAA',
-        'depth': None,
-    })
-    c.conn.commit()

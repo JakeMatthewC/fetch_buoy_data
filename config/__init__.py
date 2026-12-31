@@ -14,6 +14,7 @@ from config.paths import (           # noqa: F401  (explicit, for editors)
     fetch_data_root,
     config_data_root,
     noaa_stations_path,
+    noaa_metadata_path,
     stations_path,
     wpm_path,
     raws_root,

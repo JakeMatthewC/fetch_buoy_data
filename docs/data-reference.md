@@ -84,6 +84,10 @@ JOIN dirspec.buoy_deployments bd
  AND ts.timestamp BETWEEN bd.start_time AND bd.end_time;
 ```
 
+A NOAA deployment has one row for each position the buoy had, so `NOAA-42055-2023` appears
+twice: before and after it moved on 30 March 2023. Positions come from NDBC's dated station
+history, which gives the day of a move but not the hour.
+
 If two deployments of one station overlap, this returns a timestep twice. `DISTINCT ON
 (ts.id)` keeps one, as `find_buoys_with_timestamp` does.
 
