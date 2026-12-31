@@ -23,4 +23,6 @@ COMMENT ON COLUMN storms.storm_tracks.radii_34kt IS 'JSON object of 34-knot wind
 
 COMMENT ON COLUMN storms.storm_tracks.rad_max_wind IS 'Radius of maximum wind, NAUTICAL MILES. Not filled by scripts/import_storms.py.';
 
+COMMENT ON COLUMN dirspec.spectra_parameters.energy_density IS 'Non-directional spectral energy density E(f), m^2/Hz. For CDIP, the density itself is linearly interpolated onto the NDBC bins.';
+
 COMMIT;
