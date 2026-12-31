@@ -144,3 +144,11 @@ def test_december_uses_the_next_years_dj_season(monkeypatch, tmp_path):
 def test_unpublished_enso_seasons_are_missing(monkeypatch, tmp_path):
     assert all(pd.isna(v) for v in
                _mei(monkeypatch, tmp_path, "2025-06-10", "2025-12-10"))
+
+
+def test_bundled_enso_file_covers_2025_and_gaps_are_announced(capsys):
+    """The file stopped at April 2025, so later records silently got no ENSO value."""
+    times = pd.to_datetime(["2025-07-15", "2025-12-15", "2040-01-15"], utc=True)
+    out = u.get_enso_index(pd.DataFrame({"datetime": times}))
+    assert out["MEI"].tolist()[:2] == [-0.87, -0.76] and pd.isna(out["MEI"].iloc[2])
+    assert "no ENSO value for 1 timesteps" in capsys.readouterr().out

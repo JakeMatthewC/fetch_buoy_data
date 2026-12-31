@@ -216,6 +216,9 @@ def get_enso_index(df_txt):
         how='left'
     )
     df_txt.drop(columns=['year', 'month'], inplace=True)
+    if df_txt['MEI'].isna().any():
+        print(f"WARNING: no ENSO value for {df_txt['MEI'].isna().sum()} timesteps. Update "
+              "resources/meiv2.data from https://psl.noaa.gov/enso/mei/data/meiv2.data")
 
     return df_txt
 
