@@ -101,7 +101,7 @@ def run(file_station_id, file_type, file_date, cdip_deployments,
         df_swdir = df_swdir[df_swdir['datetime'].isin(dt_index)].reset_index(drop=True)
         df_swdir2 = df_swdir2[df_swdir2['datetime'].isin(dt_index)].reset_index(drop=True)
 
-        # process for calculating D and determining modality
+        # save the spectra and determine modality (D itself is calculated on the fly)
         calc_D.calc_D(df_data_spec, df_swdir, df_swdir2, df_swr1, df_swr2, station_id, f_type)
         print(f"Completed processing for buoy {station_id}.")
 

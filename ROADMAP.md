@@ -64,7 +64,8 @@ tracing), and the viewer improvements in #1-#8.
 ## Decisions
 - Nearby storms (400 km, `is_storm`) and distant swell sources (3,000 km, by frequency and
   travel time) are kept separate.
-- D(theta) is computed on demand, not stored. The stored copy drifted from the viewer.
+- D(theta) is computed on the fly, not stored: the stored copy drifted from the viewer.
+  Ingestion does not compute it either (commented out in `calc_D.py`, 2026-12-31).
 - ML targets are the measured Fourier values, not D(theta), which is derived from them.
 - ML tests hold out whole stations and storms. Neighbouring timesteps are near-copies.
 - Swell sources are left out of the ML inputs for now (2026-12-29). August-October, median
