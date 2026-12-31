@@ -34,6 +34,7 @@ import config.db as db  # noqa: E402
 import config as c  # noqa: E402  (paths only -- no database, no pandas)
 
 NOAA_ROOT = c.noaa_year_path
+RT_ROOT = c.noaa_rt_path
 CDIP_ROOT = c.cdip_path
 ERA5_ROOT = c.era5_path
 NOAA_EXTS = ("txt", "data_spec", "swdir", "swdir2", "swr1", "swr2")
@@ -68,6 +69,21 @@ def discover_cdip():
         m = re.search(r"_d(\d+)\.nc$", f)
         if m:
             out.append(("cdip", station, None, int(m.group(1))))
+    return out
+
+
+def discover_realtime():
+    """Saved realtime downloads, oldest first. NDBC keeps them for only 45 days."""
+    found = {}
+    for f in glob.glob(os.path.join(RT_ROOT, "*")):
+        if m := re.match(r"(\d{4}-\d\d-\d\d)_rt_(\w+)\.(\w+)$", os.path.basename(f)):
+            found.setdefault(m.group(1, 2), set()).add(m.group(3))
+    out = []
+    for (date, station), exts in sorted(found.items()):
+        if exts >= set(NOAA_EXTS):
+            out.append(("noaa-rt", station, date, None))
+        else:
+            log(f"  skipping realtime {station} {date}: only {len(exts)}/6 files")
     return out
 
 
@@ -128,6 +144,7 @@ def main():
     units = []
     if args.only != "cdip":
         units += discover_noaa()
+        units += discover_realtime()   # after the yearly files, which take priority
     if args.only != "noaa":
         units += discover_cdip()
 
@@ -145,7 +162,7 @@ def main():
         log(f"  --skip-missing-era5: {len(units)} unit(s) remain")
 
     for kind, station, year, dep in units:
-        label = f"{station} {year}" if kind == "noaa-year" else f"{station} d{dep:02d}"
+        label = f"{station} {year}" if dep is None else f"{station} d{dep:02d}"
         print(f"    {kind:10s} {label}")
 
     if args.dry_run:

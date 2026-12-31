@@ -2,6 +2,7 @@ import pandas as pd
 
 # modules
 import config.config as c
+import data.query as q
 import processes.utils as u
 import processes.calc_D as calc_D
 import processes.storm_buoy_match as sbm
@@ -28,25 +29,22 @@ def run(file_station_id, file_type, file_date, cdip_deployments,
     that table has been dropped in favour of reconstructing D on demand.
     """
     for station_id, f_date, f_type, cdip_deployment in zip(file_station_id, file_date, file_type, cdip_deployments):
-        deployment_id = None
         match f_type:
             case 'noaa-rt':
-                df_txt, df_data_spec, df_swdir, df_swdir2, df_swr1, df_swr2 = fetch_from_rt(station_id, f_date)
+                df_txt, df_data_spec, df_swdir, df_swdir2, df_swr1, df_swr2, deployment_id = fetch_from_rt(station_id, f_date)
             case 'noaa-year':
                 df_txt, df_data_spec, df_swdir, df_swdir2, df_swr1, df_swr2, deployment_id = fetch_from_year(station_id, f_date)
             case 'noaa-api':
-                df_txt, df_data_spec, df_swdir, df_swdir2, df_swr1, df_swr2 = fetch_from_api(station_id, f_date)
+                df_txt, df_data_spec, df_swdir, df_swdir2, df_swr1, df_swr2, deployment_id = fetch_from_api(station_id)
             case 'cdip':
                 df_txt, df_data_spec, df_swdir, df_swdir2, df_swr1, df_swr2, deployment_id = fetch_from_cdip(station_id, cdip_deployment)
             case _:
                 raise ValueError(f"Unsupported file_type entry: {f_type}")
 
-        # the rt/api fetchers do not return a deployment_id yet, and the tide and
-        # storm steps below both require one
-        if deployment_id is None:
-            raise NotImplementedError(
-                f"f_type '{f_type}' does not yet return a deployment_id, which "
-                "get_tidal_data() and storm_buoy_match() both need.")
+        realtime = f_type in ('noaa-rt', 'noaa-api')
+        if df_txt.empty:
+            print(f"No new timesteps for buoy {station_id}.")
+            continue
 
         if limit_timesteps:
             # trim before the tide/ENSO/storm steps so a smoke test stays cheap and
@@ -69,11 +67,16 @@ def run(file_station_id, file_type, file_date, cdip_deployments,
         print("ENSO index values assigned to timesteps.")
 
         # get tidal values for the timesteps
-        df_txt = u.get_tidal_data(df_txt, deployment_id)
+        df_txt = u.get_tidal_data(df_txt, deployment_id, realtime=realtime)
         print("Tidal values assigned to timesteps.")
 
         # move processed timesteps to database
         cur = c.conn.cursor()
+        if f_type == 'noaa-year':
+            removed = q.remove_realtime(cur, station_id, df_txt['datetime'].min(),
+                                        df_txt['datetime'].max())
+            if removed:
+                print(f"Replacing {removed} realtime records with the yearly file.")
         u.insert_time_steps(cur, df_txt, f_type)
         c.conn.commit()
         print("Timesteps uploaded to database if no conflict.")

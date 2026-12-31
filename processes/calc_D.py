@@ -25,11 +25,7 @@ def calc_D(df_data_spec, df_swdir, df_swdir2, df_swr1, df_swr2, station_id, f_ty
             print('Datetime mismatch')
             sys.exit()
         
-        if f_type == 'noaa-rt' or f_type == 'noaa-api':
-            # drop the unneeded rows for calculations
-            spec_row = spec_row.iloc[3:]
-        else:
-            spec_row = spec_row.iloc[2:]
+        spec_row = spec_row.iloc[2:]
         swdir_row = swdir_row.iloc[2:]
         swdir2_row = swdir2_row.iloc[2:]
         swr1_row = swr1_row.iloc[2:]

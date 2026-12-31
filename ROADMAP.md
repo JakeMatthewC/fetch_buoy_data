@@ -33,8 +33,8 @@ integrates to about 1% above its published height.
 - [ ] Archive `fetch_hurdat2_data` on GitHub
 
 ## Next
-1. **Realtime ingestion.** Make `noaa-rt` / `noaa-api` return a `deployment_id`, and test
-   against live files.
+1. ~~**Realtime ingestion.**~~ Built and checked on live files from 42055, 41010, 42001 and
+   44014 (45 days each). See the decision below.
 2. **Documentation.** Once the ERA5 source and realtime ingestion are settled, and before
    the viewer changes: C4 context and container diagrams, a data-flow diagram from raw
    download to training set, and a data reference (tables, units, direction conventions).
@@ -65,3 +65,8 @@ tracing), and the viewer improvements in #1-#8.
   temperature, but its gust averages about 0.3 m/s lower.
 - Send Copernicus one request at a time. Parallel or repeated invalid requests can get the
   account disabled.
+- Realtime records are a stand-in until the yearly file is out. They are stored with
+  `source = 'noaa-rt'` under one deployment per station, `NOAA-{station}-rt`. Loading a
+  yearly file replaces the realtime records in its period, because it is quality-controlled
+  and finer. The same 42055 observations are stamped exactly 10 minutes earlier in the
+  yearly file (2,136 records, May-June 2025), so they are matched by period.
