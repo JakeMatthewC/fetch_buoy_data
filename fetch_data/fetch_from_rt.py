@@ -46,13 +46,7 @@ def clean_realtime(raw, station_id):
         dfs[ext] = _spectral_table(raw[ext], ext, station_id)
 
     # The newest record can be in some files and not others yet.
-    common = set(dfs['txt']['datetime'])
-    for df in dfs.values():
-        common &= set(df['datetime'])
-    for ext, df in dfs.items():
-        df = df[df['datetime'].isin(common)].drop_duplicates('datetime')
-        dfs[ext] = df.sort_values('datetime').reset_index(drop=True)
-    return dfs
+    return dict(zip(dfs, u.keep_common_times(dfs.values())))
 
 
 def _spectral_table(raw, ext, station_id):

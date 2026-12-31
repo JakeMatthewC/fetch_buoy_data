@@ -3,6 +3,7 @@ import numpy as np
 import os
 import pandas as pd
 import requests
+import time
 from math import radians, cos, sin, sqrt, atan2
 from datetime import timedelta
 
@@ -102,6 +103,36 @@ STDMET_SENTINELS = {
     'PRES': 9999.0, 'ATMP': 999.0, 'WTMP': 999.0, 'DEWP': 999.0,
     'VIS': 99.0, 'PTDY': 99.0, 'TIDE': 99.0,
 }
+
+def match_stdmet(df_txt, spectrum_times, tolerance='15min'):
+    """Give each spectrum its stdmet row, stamped with the spectrum's time.
+
+    Until 2017-2023, depending on the station, NDBC stamped spectra on the hour and the
+    same observation's stdmet row 10 minutes earlier. Wave height, which is in both,
+    agrees at that offset and at no other. So where no row has the exact time, take the
+    nearest one with a wave height, using each row once.
+    """
+    times = pd.Series(spectrum_times).drop_duplicates()
+    exact = df_txt[df_txt['datetime'].isin(times)]
+    spare = df_txt[~df_txt['datetime'].isin(times) & df_txt['WVHT'].notna()].sort_values('datetime')
+    rest = times[~times.isin(exact['datetime'])].sort_values().rename('spectrum_time').to_frame()
+    near = pd.merge_asof(rest, spare, left_on='spectrum_time', right_on='datetime',
+                         direction='nearest', tolerance=pd.Timedelta(tolerance))
+    near = near.dropna(subset=['datetime']).drop_duplicates('datetime')
+    near['datetime'] = near.pop('spectrum_time')
+    if near.empty:
+        return exact
+    return pd.concat([exact, near[exact.columns]]).sort_values('datetime')
+
+def keep_common_times(dfs):
+    """Cut every table to the times all of them have, oldest first.
+
+    calc_D pairs the tables row by row, so they must line up exactly.
+    """
+    dfs = list(dfs)
+    common = set.intersection(*(set(df['datetime']) for df in dfs))
+    return [df[df['datetime'].isin(common)].drop_duplicates('datetime')
+            .sort_values('datetime').reset_index(drop=True) for df in dfs]
 
 def mask_stdmet_sentinels(df):
     """Blank NDBC stdmet fill values column by column, leaving real data intact."""
@@ -214,9 +245,19 @@ def request_tide(station, product, begin, end):
         "format": "json",
         "time_zone": "gmt"
     }
-    response = requests.get("https://api.tidesandcurrents.noaa.gov/api/prod/datagetter",
-                            params=params, timeout=60)
-    data = pd.DataFrame(response.json().get("data", []), columns=['t', 'v'])
+    for wait in (2, 5, 15, 30, None):
+        response = requests.get("https://api.tidesandcurrents.noaa.gov/api/prod/datagetter",
+                                params=params, timeout=60)
+        if response.status_code < 500 or wait is None:     # 504s are common and brief
+            break
+        time.sleep(wait)
+    if response.status_code >= 500:
+        raise RuntimeError(f"Tide service is not answering (HTTP {response.status_code}).")
+    reply = response.json()
+    error = reply.get("error", {}).get("message", "")
+    if error and "No data was found" not in error:
+        raise RuntimeError(f"Tide request for station {station} from {begin} failed: {error}")
+    data = pd.DataFrame(reply.get("data", []), columns=['t', 'v'])
     data['t'] = pd.to_datetime(data['t'])
     data['v'] = pd.to_numeric(data['v'], errors='coerce')
     return data.dropna()
@@ -298,9 +339,10 @@ def get_tidal_data(df_txt, deployment, realtime=False):
                 all_data.append(chunk_df)
 
         if not all_data:
-            raise RuntimeError(
-                f"No tide data returned for station {tide_station_id} between "
-                f"{begin_date} and {end_date}; cannot fill time_steps.tide.")
+            # the gauge may be newer than the buoy record (8779749 started in 2016)
+            print(f"Tide station {tide_station_id} has no data for this period; leaving tide empty.")
+            df_txt['tide'] = np.nan
+            return df_txt
 
         tide_df = pd.concat(all_data, ignore_index=True)
         tide_df.to_csv(cache_file, index=False)
@@ -327,6 +369,11 @@ def get_tidal_data(df_txt, deployment, realtime=False):
     df_txt['tide'] = tide_at_buoy_times.values
     df_txt['tide_source'] = tide_station_id
     df_txt['tide_method'] = "auto"
+
+    # interpolate() draws a straight line across a gauge outage; leave those empty
+    near = tide_series.index.unique().get_indexer(
+        pd.DatetimeIndex(buoy_times), method='nearest', tolerance=pd.Timedelta('90min')) >= 0
+    df_txt.loc[~near, ['tide', 'tide_source', 'tide_method']] = None
     if realtime:
         # interpolate() repeats the last height for ever, so stop an hour after it
         late = buoy_times > tide_series.index.max() + timedelta(hours=1)

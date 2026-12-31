@@ -60,6 +60,9 @@ Each of these has caused a real bug that produced plausible-looking output.
 - **Realtime and yearly files can stamp the same observation 10 minutes apart** (42055:
   :20/:50 against :10/:40), so match them by period (`remove_realtime` in
   `data/query.py`), never by timestamp.
+- **Older yearly files stamp spectra 10 minutes after the matching stdmet row** (:00
+  against :50, until 2017-2023 depending on the station). `match_stdmet` pairs them;
+  keeping only exact times dropped half of 2015-2023.
 - **99 can be real data.** It is a valid bearing and a valid scaled r value. Mask fill
   values per column (`mask_stdmet_sentinels`).
 - **Interpolate energy density, never energy per bin** (`processes/resample.py`).

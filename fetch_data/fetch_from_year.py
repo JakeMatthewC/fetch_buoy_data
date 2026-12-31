@@ -48,23 +48,10 @@ def fetch_from_year(station_id, date):
     df_swr1 = df_swr1.set_axis(column_list,axis=1)
     df_swr2 = df_swr2.set_axis(column_list,axis=1)
 
-    # remove unneeded timesteps from df_txt
-    df_txt = df_txt[df_txt['datetime'].isin(df_data_spec['datetime'])]
-    df_txt = df_txt.reset_index(drop=True)
-
-    # remove unmatching timesteps from spec dataframes (no df_txt match)
-    df_data_spec = df_data_spec[df_data_spec['datetime'].isin(df_txt['datetime'])]
-    df_swdir = df_swdir[df_swdir['datetime'].isin(df_txt['datetime'])]
-    df_swdir2 = df_swdir2[df_swdir2['datetime'].isin(df_txt['datetime'])]
-    df_swr1 = df_swr1[df_swr1['datetime'].isin(df_txt['datetime'])]
-    df_swr2 = df_swr2[df_swr2['datetime'].isin(df_txt['datetime'])]
-
-    # reset the index
-    df_data_spec = df_data_spec.reset_index(drop=True)
-    df_swdir = df_swdir.reset_index(drop=True)
-    df_swdir2 = df_swdir2.reset_index(drop=True)
-    df_swr1 = df_swr1.reset_index(drop=True)
-    df_swr2 = df_swr2.reset_index(drop=True)
+    # stdmet has extra rows, and the direction files can lack some that data_spec has
+    df_txt = u.match_stdmet(df_txt, df_data_spec['datetime'])
+    df_txt, df_data_spec, df_swdir, df_swdir2, df_swr1, df_swr2 = u.keep_common_times(
+        [df_txt, df_data_spec, df_swdir, df_swdir2, df_swr1, df_swr2])
 
     row = u.get_noaa_station_row(station_id)
 
