@@ -32,6 +32,9 @@ and `noaa-rt` (load files `noaa-api` saved, by date). Realtime rows have
 `source = 'noaa-rt'`; loading the yearly file replaces them. Stations that CDIP runs use
 other frequency bins in realtime and are refused; use `cdip`.
 
+`docs/` explains this for people: architecture (C4), data flow and a data reference. Update
+it in the same change when the flow, a table or a unit changes.
+
 ## Commands
 ```
 pip install -r requirements.txt
