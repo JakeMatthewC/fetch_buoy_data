@@ -28,7 +28,8 @@ def test_tables_line_up_when_a_direction_row_is_missing(monkeypatch, tmp_path):
         write(folder, ext, [0, 30, 40], 0)                      # no :10
 
     monkeypatch.setattr(c, "noaa_year_path", str(tmp_path), raising=False)
-    monkeypatch.setattr(c, "conn", SimpleNamespace(cursor=lambda: None, commit=lambda: None), raising=False)
+    # setitem, because setattr would read c.conn first, and that opens a connection
+    monkeypatch.setitem(vars(c), "conn", SimpleNamespace(cursor=lambda: None, commit=lambda: None))
     monkeypatch.setattr(year.q, "insert_buoy", lambda *a: None)
     monkeypatch.setattr(year.q, "insert_deployment", lambda *a: None)
     monkeypatch.setattr(year.q, "get_buoy_id", lambda s: pd.DataFrame({"id": [1]}))
