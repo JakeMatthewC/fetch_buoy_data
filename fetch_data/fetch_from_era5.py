@@ -1,32 +1,48 @@
 import cdsapi
+import glob
+import math
 import netCDF4
 import numpy as np
 import os
 import pandas as pd
 import shutil
+import tempfile
 import xarray as xr
 import zipfile
 
-def fetch_from_era5(station_id, era5_start_time, lat, lon, era5_output_file, era5_zip_output_file):
-    # see if the file is already saved local
-    if not os.path.exists(era5_zip_output_file):
+def era5_box(lat, lon, step=0.25):
+    """[N, W, S, E] of the ERA5 grid cell around a point.
 
-        # make sure local path exists
-        os.makedirs(os.path.dirname(era5_zip_output_file), exist_ok=True)
-        
-        # list of hours, 24 hour reporting from era5
-        year = [f"{era5_start_time.year}"]
-        month = [f"{era5_start_time.month:02d}"]
-        day = [f"{d:02d}" for d in range(1, 32)]
-        hours = [f"{h:02d}:00" for h in range(24)]  # ERA5 gives full hourly data  
+    The API rejects an area with no grid point inside it, so a buoy's exact
+    position cannot be requested directly.
+    """
+    south, west = math.floor(lat / step) * step, math.floor(lon / step) * step
+    return [south + step, west, south, west + step]
 
-        # ERA5 API request
-        c = cdsapi.Client()
-        c.retrieve(
-            'reanalysis-era5-single-levels',
+def at_buoy(ds, lat, lon):
+    """Interpolate a gridded ERA5 dataset to the buoy. Older cached files hold one point."""
+    if ds.sizes.get('latitude', 1) == 1 and ds.sizes.get('longitude', 1) == 1:
+        return ds
+    return ds.interp(latitude=lat, longitude=lon)
+
+def download_era5(months, lat, lon, zip_path):
+    """Cache the months that have no file yet, using one request for all of them.
+
+    Uses the hourly time-series dataset: same values as reanalysis-era5-single-levels,
+    but it answers in seconds and takes any date range. zip_path(month) names the cache file.
+    """
+    missing = [m for m in months if not os.path.exists(zip_path(m))]
+    if not missing:
+        return
+    first, last = missing[0], missing[-1] + pd.offsets.MonthEnd(1)
+    if last > pd.Timestamp.now() - pd.Timedelta(days=7):
+        raise ValueError(f"ERA5 does not cover all of {last:%Y-%m} yet; try again next month.")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        raw = os.path.join(tmp, 'era5.zip')
+        cdsapi.Client().retrieve(
+            'reanalysis-era5-single-levels-timeseries',
             {
-                'product_type': 'reanalysis',
-                'format': 'netcdf',
                 'variable': [
                     '10m_u_component_of_wind',
                     '10m_v_component_of_wind',
@@ -34,18 +50,30 @@ def fetch_from_era5(station_id, era5_start_time, lat, lon, era5_output_file, era
                     '2m_temperature',
                     'mean_sea_level_pressure',
                 ],
-                'year': year,
-                'month': month,
-                'day': day,
-                'time': hours,
-                'area': [lat, lon, lat, lon],  # [N, W, S, E] = point location
+                'date': [f"{first:%Y-%m-%d}/{last:%Y-%m-%d}"],
+                'area': era5_box(lat, lon),  # [N, W, S, E]
+                'data_format': 'netcdf',
             },
-            era5_zip_output_file # save to local path
+            raw
         )
+        with zipfile.ZipFile(raw) as z:
+            z.extractall(tmp)
+        ds = xr.merge([xr.load_dataset(f) for f in glob.glob(os.path.join(tmp, '*.nc'))])
 
-        print(f"Fetched ERA5 data for {era5_start_time:%Y-%m} from api.")
-    else:
-        print(f"Using locally saved ERA5 data for {era5_start_time:%Y-%m}.")
+        for m in missing:
+            month = ds.sel(valid_time=f"{m:%Y-%m}")
+            if month.sizes['valid_time'] != 24 * m.days_in_month:
+                raise ValueError(f"ERA5 returned an incomplete {m:%Y-%m}.")
+            nc, part = os.path.join(tmp, f"era5_{m:%Y%m}.nc"), zip_path(m) + '.part'
+            month.to_netcdf(nc)
+            os.makedirs(os.path.dirname(part), exist_ok=True)
+            with zipfile.ZipFile(part, 'w', zipfile.ZIP_DEFLATED) as z:
+                z.write(nc, os.path.basename(nc))
+            os.replace(part, zip_path(m))
+    print(f"Fetched ERA5 data for {len(missing)} month(s) from api.")
+
+def fetch_from_era5(station_id, era5_start_time, lat, lon, era5_output_file, era5_zip_output_file):
+    download_era5([pd.Timestamp(era5_start_time)], lat, lon, lambda m: era5_zip_output_file)
 
     # unzip the nc file
     # create a temporary extract folder
@@ -70,7 +98,7 @@ def fetch_from_era5(station_id, era5_start_time, lat, lon, era5_output_file, era
             datasets.append(ds_tmp.load())
 
     # merge the files
-    ds = xr.merge(datasets)
+    ds = at_buoy(xr.merge(datasets), lat, lon)
 
     # save the combined nc file to the station folder
     ds.to_netcdf(era5_output_file)

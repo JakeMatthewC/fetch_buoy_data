@@ -3,15 +3,27 @@ import os
 import pandas as pd
 import xarray as xr
 from datetime import datetime
-from dateutil.relativedelta import relativedelta
-from dateutil.rrule import rrule, MONTHLY
 from scipy.interpolate import interp1d
 
 # modules
 import data.query as q
 import config.config as c
-from fetch_data.fetch_from_era5 import fetch_from_era5
+from fetch_data.fetch_from_era5 import download_era5, fetch_from_era5
 from processes.resample import resample_energy_density
+
+def months_covered(timestamps):
+    """First day of every calendar month from the first record to the last."""
+    return pd.period_range(timestamps.min(), timestamps.max(), freq='M').to_timestamp()
+
+def fill_month_ends(met_df):
+    """Add the 23:30 between two months, which are interpolated to 30 minutes separately."""
+    df = met_df.sort_values('datetime').set_index('datetime')
+    rad = np.radians(df['WDIR'])
+    df['u'], df['v'] = df['WSPD'] * np.sin(rad), df['WSPD'] * np.cos(rad)
+    df = df.resample('30min').asfreq().interpolate(method='linear', limit=1, limit_area='inside')
+    df['WSPD'] = np.hypot(df['u'], df['v'])
+    df['WDIR'] = np.degrees(np.arctan2(df['u'], df['v'])) % 360
+    return df.drop(columns=['u', 'v']).reset_index()
 
 def fetch_cdip_file(station_id: int, deployment: int, cdip_output_file: str = None) -> xr.Dataset | None:
     """
@@ -69,22 +81,21 @@ def fetch_from_cdip(station_id: int, deployment: int) -> xr.Dataset | None:
         # Convert to datetime:  
         timestamp = pd.to_datetime(wave_time, unit='s')
 
-        # fetch met data from era5 in month-long chunks
-        era5_start_time = timestamp.min().replace(day=1)
-        era5_end_time = timestamp.max().replace(day=1) + relativedelta(months=1)
-        date_ranges = list(rrule(freq=MONTHLY, dtstart=era5_start_time, until=era5_end_time))
+        # met data comes from era5, cached one file per month
+        date_ranges = months_covered(timestamp)
+        zip_path = lambda m: f"{c.era5_path}/{station_id}/zips/era5_{station_id}_{m:%Y%m}.zip"
+        download_era5(date_ranges, lat, lon, zip_path)
 
         df_met_list = []
         for start_month in date_ranges:
             start = datetime(year=start_month.year, month = start_month.month, day = 1)
 
             era5_output_file = f"{c.era5_path}/{station_id}/era5_{station_id}_{start:%Y%m}.nc"
-            era5_zip_output_file = f"{c.era5_path}/{station_id}/zips/era5_{station_id}_{start:%Y%m}.zip"
-            met_df_month = fetch_from_era5(station_id, start, lat, lon, era5_output_file, era5_zip_output_file)
+            met_df_month = fetch_from_era5(station_id, start, lat, lon, era5_output_file, zip_path(start))
             df_met_list.append(met_df_month)
 
         # concatenate all the monthly api pulls
-        met_df = pd.concat(df_met_list).sort_values('datetime').reset_index(drop=True)
+        met_df = fill_month_ends(pd.concat(df_met_list))
 
         # CDIP typically does not provide wind, gust, pressure, or tide. getting that from era5 instead
         wvht = ds['waveHs'].values
