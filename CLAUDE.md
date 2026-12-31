@@ -71,7 +71,8 @@ Each of these has caused a real bug that produced plausible-looking output.
 - **ENSO:** the DJ season in row Y covers December of Y-1.
 - **CDIP `deployment_id` is only unique within a station.** Key on
   `buoy_deployments.id`, or on `buoy_id` as well.
-- **D(theta) is never stored.** It is rebuilt from `r1, r2, alpha1, alpha2` with MEM in
+- **D(theta) is never stored, or computed during ingestion.** It is rebuilt on the fly
+  from `r1, r2, alpha1, alpha2` with MEM in
   `processes/directional.py`. DirSpec holds a copy of that file: change it here, copy
   it there, run the parity check.
 - **Do not count lobes in D(theta) to decide modality.** Use `dir_concentration_r` and

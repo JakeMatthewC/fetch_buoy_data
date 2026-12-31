@@ -20,7 +20,7 @@ This repository contains a modular ingestion and validation pipeline that integr
 2. **`dirspec.spectra_parameters`**: energy density and `r₁, r₂, α₁, α₂` for each of 46 frequency bins
 3. **`storms.*`**: HURDAT2 storms and tracks, loaded by `scripts/import_storms.py`
 
-The directional distribution `D(θ)` is not stored. It is rebuilt on demand from the four Fourier values.
+The directional distribution `D(θ)` is not stored. It is calculated on the fly from the four Fourier values when a plot is opened, not during ingestion.
 
 ---
 
