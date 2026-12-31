@@ -103,6 +103,16 @@ STDMET_SENTINELS = {
     'VIS': 99.0, 'PTDY': 99.0, 'TIDE': 99.0,
 }
 
+def keep_common_times(dfs):
+    """Cut every table to the times all of them have, oldest first.
+
+    calc_D pairs the tables row by row, so they must line up exactly.
+    """
+    dfs = list(dfs)
+    common = set.intersection(*(set(df['datetime']) for df in dfs))
+    return [df[df['datetime'].isin(common)].drop_duplicates('datetime')
+            .sort_values('datetime').reset_index(drop=True) for df in dfs]
+
 def mask_stdmet_sentinels(df):
     """Blank NDBC stdmet fill values column by column, leaving real data intact."""
     for col, fill in STDMET_SENTINELS.items():
