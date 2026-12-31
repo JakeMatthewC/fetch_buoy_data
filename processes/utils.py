@@ -103,6 +103,26 @@ STDMET_SENTINELS = {
     'VIS': 99.0, 'PTDY': 99.0, 'TIDE': 99.0,
 }
 
+def match_stdmet(df_txt, spectrum_times, tolerance='15min'):
+    """Give each spectrum its stdmet row, stamped with the spectrum's time.
+
+    Until 2017-2023, depending on the station, NDBC stamped spectra on the hour and the
+    same observation's stdmet row 10 minutes earlier. Wave height, which is in both,
+    agrees at that offset and at no other. So where no row has the exact time, take the
+    nearest one with a wave height, using each row once.
+    """
+    times = pd.Series(spectrum_times).drop_duplicates()
+    exact = df_txt[df_txt['datetime'].isin(times)]
+    spare = df_txt[~df_txt['datetime'].isin(times) & df_txt['WVHT'].notna()].sort_values('datetime')
+    rest = times[~times.isin(exact['datetime'])].sort_values().rename('spectrum_time').to_frame()
+    near = pd.merge_asof(rest, spare, left_on='spectrum_time', right_on='datetime',
+                         direction='nearest', tolerance=pd.Timedelta(tolerance))
+    near = near.dropna(subset=['datetime']).drop_duplicates('datetime')
+    near['datetime'] = near.pop('spectrum_time')
+    if near.empty:
+        return exact
+    return pd.concat([exact, near[exact.columns]]).sort_values('datetime')
+
 def keep_common_times(dfs):
     """Cut every table to the times all of them have, oldest first.
 

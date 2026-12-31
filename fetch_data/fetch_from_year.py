@@ -49,6 +49,7 @@ def fetch_from_year(station_id, date):
     df_swr2 = df_swr2.set_axis(column_list,axis=1)
 
     # stdmet has extra rows, and the direction files can lack some that data_spec has
+    df_txt = u.match_stdmet(df_txt, df_data_spec['datetime'])
     df_txt, df_data_spec, df_swdir, df_swdir2, df_swr1, df_swr2 = u.keep_common_times(
         [df_txt, df_data_spec, df_swdir, df_swdir2, df_swr1, df_swr2])
 
