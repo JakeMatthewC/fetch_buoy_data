@@ -3,6 +3,7 @@ import numpy as np
 import os
 import pandas as pd
 import requests
+import time
 from math import radians, cos, sin, sqrt, atan2
 from datetime import timedelta
 
@@ -244,8 +245,14 @@ def request_tide(station, product, begin, end):
         "format": "json",
         "time_zone": "gmt"
     }
-    response = requests.get("https://api.tidesandcurrents.noaa.gov/api/prod/datagetter",
-                            params=params, timeout=60)
+    for wait in (2, 5, 15, 30, None):
+        response = requests.get("https://api.tidesandcurrents.noaa.gov/api/prod/datagetter",
+                                params=params, timeout=60)
+        if response.status_code < 500 or wait is None:     # 504s are common and brief
+            break
+        time.sleep(wait)
+    if response.status_code >= 500:
+        raise RuntimeError(f"Tide service is not answering (HTTP {response.status_code}).")
     reply = response.json()
     error = reply.get("error", {}).get("message", "")
     if error and "No data was found" not in error:

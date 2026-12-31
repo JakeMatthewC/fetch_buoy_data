@@ -21,7 +21,7 @@ def gauge(monkeypatch, tmp_path):
                         lambda *a: pd.DataFrame({"lat": [26.0], "lon": [-90.0]}))
 
     def answer(reply):
-        monkeypatch.setattr(u.requests, "get", lambda *a, **k: SimpleNamespace(json=lambda: reply))
+        monkeypatch.setattr(u.requests, "get", lambda *a, **k: SimpleNamespace(status_code=200, json=lambda: reply))
     return answer
 
 
@@ -48,3 +48,11 @@ def test_outage_is_left_empty_not_drawn_across(gauge):
     out = u.get_tidal_data(buoy(["2020-01-01 00:30", "2020-01-02 00:00", "2020-01-03 00:00"]), "d")
     assert out["tide"].iloc[0] == 1.5 and out["tide"].iloc[2] == 9.0
     assert pd.isna(out["tide"].iloc[1]) and pd.isna(out["tide_source"].iloc[1])
+
+
+def test_brief_gateway_timeouts_are_retried(monkeypatch):
+    replies = [SimpleNamespace(status_code=504),
+               SimpleNamespace(status_code=200, json=lambda: {"data": [{"t": "2020-01-01 00:00", "v": "1.0"}]})]
+    monkeypatch.setattr(u.requests, "get", lambda *a, **k: replies.pop(0))
+    monkeypatch.setattr(u.time, "sleep", lambda s: None)
+    assert u.request_tide("1", "hourly_height", "20200101", "20200101")["v"].tolist() == [1.0]
