@@ -46,9 +46,12 @@ def calc_D(df_data_spec, df_swdir, df_swdir2, df_swr1, df_swr2, station_id, f_ty
 
         E = Ef[:, None]
 
+        # Off for now: D(theta) is not calculated during ingestion. Nothing here used
+        # the result, and nothing stored depends on it. The viewer calculates it on
+        # the fly from the r1, r2, alpha1, alpha2 saved below, with the same mem().
         # NaN rows where inputs are missing or MEM is degenerate (r1 -> 1)
-        D_normalized = dirn.mem(alpha1_deg, alpha2_deg, r1, r2, c.directional_pnts_deg)
-        valid_row = np.isfinite(D_normalized).all(axis=1, keepdims=True)
+        # D_normalized = dirn.mem(alpha1_deg, alpha2_deg, r1, r2, c.directional_pnts_deg)
+        # valid_row = np.isfinite(D_normalized).all(axis=1, keepdims=True)
 
         # get the timestep id from the timesteps table
         timestep_id = u.get_time_step_id(c.cur, str(station_id), datetime_obj)
