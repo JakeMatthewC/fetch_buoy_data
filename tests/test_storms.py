@@ -84,3 +84,13 @@ def test_a_track_point_halfway_between_two_timesteps_flags_both(monkeypatch):
     buoy_df = pd.DataFrame({"station_id": "244", "datetime": times})
     _, flagged = sbm.storm_buoy_match(MagicMock(), buoy_df, 400, 5)
     assert flagged == {1: True, 2: True}
+
+
+def test_renumbered_seasons_are_not_imported_twice():
+    """The 2025 file renumbered 1971-1975; a new ID there is a storm we already have."""
+    from scripts.import_storms import import_storms
+    text = TEXT + "AL181973,            UNNAMED,      1,\n19730801, 0000,  , TS, 30.0N,  60.0W,  40, -999, -999\n"
+    conn = MagicMock()
+    conn.cursor.return_value.__enter__.return_value.fetchall.return_value = [("AL031973",)]
+    new = import_storms(conn, text, dry_run=True)
+    assert [s["hurdat_storm_id"] for s in new] == ["AL092024", "EP012024"]

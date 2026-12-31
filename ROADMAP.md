@@ -35,8 +35,9 @@ integrates to about 1% above its published height.
       database now holds 70 deployments and 717,366 timesteps, and all 6,220 storm matches
       agree with the independent calculation.
 - [ ] Archive `fetch_hurdat2_data` on GitHub
-- [ ] Before loading 2025 or realtime storms: point `config/paths.py` at NOAA's 2025
-      HURDAT2 file. The database has storm tracks to the end of 2024.
+- [x] Import the 13 storms of 2025 (2026-12-31) from NOAA's 2025 HURDAT2 file. Checked on
+      a copy with 41010's 2025 file: all 86 matches agree with an independent calculation.
+      2026 storms are not in HURDAT2 until NOAA publishes them.
 
 ## Next
 1. ~~**Realtime ingestion.**~~ Built and checked on live files from 42055, 41010, 42001 and
@@ -85,6 +86,8 @@ tracing), and the viewer improvements in #1-#8.
   above about 0.495 Hz: 0.5-8.4% on average, most at station 244.
 - Tide is left empty where the gauge has no data. 42055 has none for 2015, 2016 to 14
   December, and January 2018, and its nearest gauge is 535 km away.
+- NOAA's 2025 storm file reanalysed 1971-1975 and renumbered some storms. We keep the older
+  version of those seasons, since there is no buoy data for them; the importer skips them.
 
 ## Known limits for the ML dataset
 - 171 (CDIP) and 44014 (NOAA) are 1.3 km apart, so they must be on the same side of the

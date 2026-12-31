@@ -4,7 +4,8 @@
     python scripts/import_storms.py
     python scripts/import_storms.py --file hurdat2.txt
 
-Storms that already have tracks in the database are skipped. Everything is written
+Storms that already have tracks in the database are skipped, so NOAA's later corrections
+to them are not picked up. Seasons whose storms NOAA has renumbered are skipped too. Everything is written
 in one transaction, so a failed run leaves nothing behind and can simply be re-run.
 NOAA renames the file with each yearly release: update hurdat2_url in
 config/paths.py, or pass --url.
@@ -38,6 +39,15 @@ def import_storms(conn, text, dry_run=False):
         cur.execute("SELECT DISTINCT hurdat_storm_id FROM storms.storm_tracks")
         existing = {row[0] for row in cur.fetchall()}
         new = [s for s in storms if s['hurdat_storm_id'] not in existing]
+        # NOAA sometimes reanalyses old seasons and renumbers their storms. A stored ID that
+        # is gone from the file shows it, and importing would add the same storm twice.
+        redone = {int(i[4:]) for i in existing - {s['hurdat_storm_id'] for s in storms}
+                  if i[:2] in {s['basin'] for s in storms}}
+        skipped = [s['hurdat_storm_id'] for s in new if s['season_year'] in redone]
+        new = [s for s in new if s['season_year'] not in redone]
+        if redone:
+            print(f"Renumbered by NOAA since they were stored, left as they are: seasons "
+                  f"{sorted(redone)}. Skipped {skipped}.")
         print(f"{len(storms)} storms in the file, {len(new)} new.")
         if dry_run or not new:
             return new
