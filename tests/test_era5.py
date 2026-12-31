@@ -1,4 +1,6 @@
 """ERA5 request area and interpolation. No network needed."""
+import os
+import zipfile
 from datetime import datetime
 
 import numpy as np
@@ -45,16 +47,51 @@ def test_only_months_with_records_are_requested():
     assert list(months_covered(t).strftime("%Y%m")) == ["202312", "202401", "202402"]
 
 
-def test_request_is_valid(monkeypatch, tmp_path):
-    sent = {}
-
+def fake_client(sent):
+    """Stands in for Copernicus: records each request and returns hourly data for its dates."""
     class Client:
         def retrieve(self, name, request, target):
-            sent.update(request)
-            raise RuntimeError("stop before downloading")
+            sent.append((name, request))
+            start, end = request["date"][0].split("/")
+            t = pd.date_range(start, f"{end} 23:00", freq="h")
+            n, w, s, e = request["area"]
+            ds = xr.Dataset({v: (("valid_time", "latitude", "longitude"), np.full((len(t), 2, 2), 280.0))
+                             for v in ("u10", "v10", "fg10", "t2m", "msl")},
+                            coords={"valid_time": t, "latitude": [s, n], "longitude": [w, e]})
+            ds["msl"] = ds.msl + ds.valid_time.dt.month
+            nc = os.path.join(os.path.dirname(target), "part.nc")
+            ds.to_netcdf(nc)
+            with zipfile.ZipFile(target, "w") as z:
+                z.write(nc, "part.nc")
+            os.remove(nc)
+    return Client
 
-    monkeypatch.setattr(era5.cdsapi, "Client", Client)
-    with pytest.raises(RuntimeError):
-        era5.fetch_from_era5(1, datetime(2024, 6, 1), 28.4, -80.5, "x.nc", str(tmp_path / "x.zip"))
-    assert sent["day"][-1] == "30"                             # not June 31
-    assert sent["area"][0] > sent["area"][2] and sent["area"][3] > sent["area"][1]
+
+def test_one_request_fills_every_missing_month(monkeypatch, tmp_path):
+    sent = []
+    monkeypatch.setattr(era5.cdsapi, "Client", fake_client(sent))
+    path = lambda m: str(tmp_path / "zips" / f"{m:%Y%m}.zip")
+    months = months_covered(pd.to_datetime(["2024-05-10", "2024-08-02"]))
+    era5.download_era5(months, 28.4, -80.533, path)
+    assert len(sent) == 1
+    name, request = sent[0]
+    assert name == "reanalysis-era5-single-levels-timeseries"
+    assert request["date"] == ["2024-05-01/2024-08-31"]
+    assert request["area"] == [28.5, -80.75, 28.25, -80.5]
+
+    era5.download_era5(months, 28.4, -80.533, path)             # all cached: nothing sent
+    assert len(sent) == 1
+    june = era5.fetch_from_era5(1, datetime(2024, 6, 1), 28.4, -80.533,
+                                str(tmp_path / "june.nc"), path(months[1]))
+    assert len(june) == 30 * 48 - 1 and june.datetime.dt.month.eq(6).all()
+    assert np.allclose(june.PRES, 2.86)                         # June's own values
+
+
+def test_unfinished_month_is_not_requested(monkeypatch, tmp_path):
+    """Asking for days ERA5 does not have yet is an invalid request, which can get an account disabled."""
+    sent = []
+    monkeypatch.setattr(era5.cdsapi, "Client", fake_client(sent))
+    this_month = pd.Timestamp.now().normalize().replace(day=1)
+    with pytest.raises(ValueError):
+        era5.download_era5([this_month], 28.4, -80.5, lambda m: str(tmp_path / "x.zip"))
+    assert sent == []

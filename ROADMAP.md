@@ -25,10 +25,11 @@ integrates to about 1% above its published height.
       direction error 9-12 degrees), so there is no timezone error.
 - [x] Fill the 154 CDIP records with no wind, all at 23:30 on the last day of a month
       (2026-12-30)
-- [ ] Confirm the new ERA5 request with a real download. Copernicus rejects the old one.
-- [ ] Load the five remaining CDIP deployments. Four need one more ERA5 month:
-      143 d32, 150 d16, 171 d06, 265 d04. 144 d17 has no records in its missing month,
-      so it needs none.
+- [x] Load the last five CDIP deployments (2026-12-30): 143 d32, 144 d17, 150 d16,
+      171 d06, 265 d04. The database now holds 25 deployments and 369,396 timesteps, and
+      all 2,880 storm matches agree with the independent calculation.
+- [x] Move ERA5 downloads to Copernicus's hourly time-series dataset. A test month was
+      identical to the usual dataset and took 18 seconds instead of 4-5 hours.
 - [ ] Archive `fetch_hurdat2_data` on GitHub
 
 ## Next
@@ -59,5 +60,8 @@ tracing), and the viewer improvements in #1-#8.
 - Swell sources are left out of the ML inputs for now (2026-12-29). August-October, median
   error against chance: clearly better at 8-13 s on the Atlantic side (44014: 13 vs 33
   degrees at 10.8 s), no better at 42055, worse above about 13 s at 144.
+- ERA5 comes from `reanalysis-era5-single-levels-timeseries`, one request per deployment.
+  If it becomes unreliable, Open-Meteo is the fallback: it matched on wind, pressure and
+  temperature, but its gust averages about 0.3 m/s lower.
 - Send Copernicus one request at a time. Parallel or repeated invalid requests can get the
   account disabled.

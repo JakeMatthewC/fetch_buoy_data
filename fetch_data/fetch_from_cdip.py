@@ -8,7 +8,7 @@ from scipy.interpolate import interp1d
 # modules
 import data.query as q
 import config.config as c
-from fetch_data.fetch_from_era5 import fetch_from_era5
+from fetch_data.fetch_from_era5 import download_era5, fetch_from_era5
 from processes.resample import resample_energy_density
 
 def months_covered(timestamps):
@@ -81,16 +81,17 @@ def fetch_from_cdip(station_id: int, deployment: int) -> xr.Dataset | None:
         # Convert to datetime:  
         timestamp = pd.to_datetime(wave_time, unit='s')
 
-        # fetch met data from era5 in month-long chunks
+        # met data comes from era5, cached one file per month
         date_ranges = months_covered(timestamp)
+        zip_path = lambda m: f"{c.era5_path}/{station_id}/zips/era5_{station_id}_{m:%Y%m}.zip"
+        download_era5(date_ranges, lat, lon, zip_path)
 
         df_met_list = []
         for start_month in date_ranges:
             start = datetime(year=start_month.year, month = start_month.month, day = 1)
 
             era5_output_file = f"{c.era5_path}/{station_id}/era5_{station_id}_{start:%Y%m}.nc"
-            era5_zip_output_file = f"{c.era5_path}/{station_id}/zips/era5_{station_id}_{start:%Y%m}.zip"
-            met_df_month = fetch_from_era5(station_id, start, lat, lon, era5_output_file, era5_zip_output_file)
+            met_df_month = fetch_from_era5(station_id, start, lat, lon, era5_output_file, zip_path(start))
             df_met_list.append(met_df_month)
 
         # concatenate all the monthly api pulls
