@@ -1,7 +1,7 @@
 # Data reference
 
 Tables, units and conventions. The full definition, with a comment on every column, is
-`scripts/schema_live.sql`. This page is the readable version, plus what the comments miss.
+`scripts/schema_live.sql`. This page is the readable version, plus traps for a model.
 
 ## Tables
 
@@ -151,6 +151,8 @@ Never filled: `storm_section_9`, `modality_model`, `modality_conf`, `modality_ve
 
 HURDAT2 is mostly six-hourly. Points in between are straight-line interpolation.
 
+The importer does not fill `radii_34kt` or `rad_max_wind`.
+
 ## Traps for a model
 
 - **`alpha2` means the same thing 180° apart**, and the providers differ. NDBC reports it
@@ -165,16 +167,3 @@ HURDAT2 is mostly six-hourly. Points in between are straight-line interpolation.
 - **High CDIP frequencies are cut** at 0.495 Hz. The effect on energy is in the roadmap.
 - **`is_storm = false` is not "no storm influence".** It ignores storms beyond 400 km and
   years HURDAT2 has not published.
-
-## Where the comments in the schema are out of date
-
-The code is right in each case; only the comments in the database need correcting.
-
-| Column | Comment says | Actually |
-|---|---|---|
-| `time_steps.mwd` | Mean wave direction | Direction at the peak period (NDBC MWD, CDIP `waveDp`) |
-| `time_steps.tide_method` | Only `auto` | Also `auto-preliminary`, for realtime tides not verified yet |
-| `buoy_deployments.deployment_id` | Yearly and CDIP forms | Also `NOAA-<station>-rt` |
-| `buoy_deployments.end_time` | NULL means still open | The column does not allow NULL |
-| `time_steps.id`, table `spectra_parameters` | Refer to `spectra_directional` | That table was dropped |
-| `storm_tracks.radii_34kt`, `rad_max_wind` | Describe the values | The current importer does not fill them |
