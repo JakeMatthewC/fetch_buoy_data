@@ -45,10 +45,9 @@ integrates to about 1% above its published height.
 ## Next
 1. ~~**Realtime ingestion.**~~ Built and checked on live files from 42055, 41010, 42001 and
    44014 (45 days each). See the decision below.
-2. **Documentation.** Once the ERA5 source and realtime ingestion are settled, and before
-   the viewer changes: C4 context and container diagrams, a data-flow diagram from raw
-   download to training set, and a data reference (tables, units, direction conventions).
-   Mermaid, kept in this repo.
+2. ~~**Documentation.**~~ In [docs/](docs/architecture.md): C4 context and container
+   diagrams, the data flow from raw download to training set, and a data reference. Add the
+   training set and model when they are built.
 3. **Automation.** A daily fetch, validate and report job. Undecided: the owner's PC or a
    hosted database, which would also allow an online dashboard.
 4. **ML dataset.** One reproducible export with fixed test stations and storms.

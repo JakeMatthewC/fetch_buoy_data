@@ -34,7 +34,7 @@ The directional distribution `D(θ)` is not stored. It is calculated on the fly 
 
 Run the tests with `python -m pytest`. They need no database or `.env`.
 
-See [ROADMAP.md](ROADMAP.md) for the plan and [CLAUDE.md](CLAUDE.md) for data conventions. Results are viewed in [DirSpec](https://github.com/JakeMatthewC/DirSpec).
+See [ROADMAP.md](ROADMAP.md) for the plan and [CLAUDE.md](CLAUDE.md) for data conventions. How it fits together is in [docs/architecture.md](docs/architecture.md), [docs/data-flow.md](docs/data-flow.md) and [docs/data-reference.md](docs/data-reference.md). Results are viewed in [DirSpec](https://github.com/JakeMatthewC/DirSpec).
 
 ---
 
