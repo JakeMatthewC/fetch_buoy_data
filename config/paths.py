@@ -34,6 +34,7 @@ fetch_data_root = _required("FETCH_DATA_ROOT")
 # --- reference data shipped alongside the raws -------------------------------
 config_data_root = f"{buoy_data_root}/Config_Data"
 noaa_stations_path = f"{config_data_root}/activestations.xml"
+noaa_metadata_path = f"{config_data_root}/stationmetadata.xml"
 stations_path = f"{config_data_root}/stations.json"
 wpm_path = f"{config_data_root}/WPM_spectra.xlsx"
 
@@ -50,5 +51,6 @@ meiv2_path = f"{fetch_data_root}/resources/meiv2.data"
 
 # --- remote endpoints --------------------------------------------------------
 url = r"https://www.ndbc.noaa.gov/data/realtime2/"
+noaa_metadata_url = "https://www.ndbc.noaa.gov/metadata/stationmetadata.xml"
 # NOAA renames this file with each yearly release
 hurdat2_url = "https://www.nhc.noaa.gov/data/hurdat/hurdat2-1851-2025-092326.txt"

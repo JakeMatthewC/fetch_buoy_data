@@ -45,6 +45,7 @@ python scripts/validate_spectra.py    # read-only checks on the database
 python scripts/check_viewer_parity.py --viewer ../DirSpec/wave_viewer
 python scripts/reingest.py --dry-run
 python scripts/import_storms.py --dry-run
+python scripts/fix_noaa_positions.py --dry-run   # one-off correction, December 2026
 python scripts/check_swell_sources.py --station 41010 --start 2024-08-01 --end 2024-11-01
 ```
 The smoke test uses a throwaway database but copies storm tables from the real one,
@@ -71,8 +72,11 @@ Each of these has caused a real bug that produced plausible-looking output.
 - **Interpolate energy density, never energy per bin** (`processes/resample.py`).
 - **All times are UTC.** `storm_tracks.timestamp` has no zone, so every connection must
   come from `config/db.py`, which sets the session to UTC.
+- **NOAA positions are dated.** `activestations.xml` has only today's position; use
+  `fetch_data/noaa_positions.py`. A deployment has one row per position it had, so
+  `deployment_id` can repeat within a station too: match records on buoy and time.
 - **ENSO:** the DJ season in row Y covers December of Y-1.
-- **CDIP `deployment_id` is only unique within a station.** Key on
+- **CDIP `deployment_id` is only unique within a station.** For CDIP, key on
   `buoy_deployments.id`, or on `buoy_id` as well.
 - **D(theta) is never stored, or computed during ingestion.** It is rebuilt on the fly
   from `r1, r2, alpha1, alpha2` with MEM in

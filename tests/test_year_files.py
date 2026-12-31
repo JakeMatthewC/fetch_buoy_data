@@ -1,5 +1,4 @@
 """Yearly NDBC files, written to a temporary folder. No network or database needed."""
-from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -28,13 +27,7 @@ def test_tables_line_up_when_a_direction_row_is_missing(monkeypatch, tmp_path):
         write(folder, ext, [0, 30, 40], 0)                      # no :10
 
     monkeypatch.setattr(c, "noaa_year_path", str(tmp_path), raising=False)
-    # setitem, because setattr would read c.conn first, and that opens a connection
-    monkeypatch.setitem(vars(c), "conn", SimpleNamespace(cursor=lambda: None, commit=lambda: None))
-    monkeypatch.setattr(year.q, "insert_buoy", lambda *a: None)
-    monkeypatch.setattr(year.q, "insert_deployment", lambda *a: None)
-    monkeypatch.setattr(year.q, "get_buoy_id", lambda s: pd.DataFrame({"id": [1]}))
-    monkeypatch.setattr(u, "get_noaa_station_row",
-                        lambda s: pd.DataFrame({"name": ["x"], "lat": [25.9], "lon": [-89.7]}))
+    monkeypatch.setattr(year, "save_noaa_deployment", lambda *a: None)
 
     *tables, deployment = year.fetch_from_year(42001, 2015)
     assert deployment == "NOAA-42001-2015"

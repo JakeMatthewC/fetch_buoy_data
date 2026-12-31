@@ -68,6 +68,7 @@ below that point is shared. `run()` in `fetch_buoy_data.py` is the numbered list
 | Missing-value codes | A different one per column (`mask_stdmet_sentinels`) | `MM`, and 999.0 in spectra | Handled by `xarray` when the file opens |
 | Time matching | Older files stamp spectra 10 minutes after the weather, so `match_stdmet` pairs them | Exact | ERA5 nearest within 15 minutes |
 | Tide | Verified hourly heights | Verified, then preliminary | Verified hourly heights |
+| Position | NDBC's dated station history | Same | In the file |
 | `deployment_id` | `NOAA-44014-2024` | `NOAA-44014-rt` | `14` |
 
 ## One real record, start to finish

@@ -98,6 +98,8 @@ def find_buoy_timestamp(storm_timestamp, buoy_id, deployment_id):
                                AND (:storm_timestamp + INTERVAL '15 minutes')  
         AND b.buoy_id = :buoy_id  
         AND b.deployment_id = :deployment_id
+        -- a NOAA deployment has a row for each position it had
+        AND ts.timestamp BETWEEN b.start_time AND b.end_time
     """), engine, params={"storm_timestamp": storm_timestamp, "buoy_id": int(buoy_id), "deployment_id": str(deployment_id)})
     return df
 
