@@ -30,7 +30,13 @@ integrates to about 1% above its published height.
       all 2,880 storm matches agree with the independent calculation.
 - [x] Move ERA5 downloads to Copernicus's hourly time-series dataset. A test month was
       identical to the usual dataset and took 18 seconds instead of 4-5 hours.
+- [x] Load NOAA yearly files for 2015-2023 at 41008, 41010, 42001, 42055 and 44014
+      (2026-12-31): 347,970 records, matching the count expected from the files. The
+      database now holds 70 deployments and 717,366 timesteps, and all 6,220 storm matches
+      agree with the independent calculation.
 - [ ] Archive `fetch_hurdat2_data` on GitHub
+- [ ] Before loading 2025 or realtime storms: point `config/paths.py` at NOAA's 2025
+      HURDAT2 file. The database has storm tracks to the end of 2024.
 
 ## Next
 1. ~~**Realtime ingestion.**~~ Built and checked on live files from 42055, 41010, 42001 and
@@ -70,3 +76,20 @@ tracing), and the viewer improvements in #1-#8.
   yearly file replaces the realtime records in its period, because it is quality-controlled
   and finer. The same 42055 observations are stamped exactly 10 minutes earlier in the
   yearly file (2,136 records, May-June 2025), so they are matched by period.
+- In older NOAA yearly files the spectra are stamped 10 minutes after the wave height and
+  wind they belong with. They are matched to the nearest row within 15 minutes; exact
+  matching would have dropped 166,776 of the 2015-2023 records.
+- CDIP spectra stay interpolated onto NOAA's bins. On real spectra from five stations the
+  energy bias was under 0.1% in the shared range, mean direction moved by under 1 degree in
+  most bands (up to 1.6 for swell) and `r1` by at most 0.02. What is lost is the energy
+  above about 0.495 Hz: 0.5-8.4% on average, most at station 244.
+- Tide is left empty where the gauge has no data. 42055 has none for 2015, 2016 to 14
+  December, and January 2018, and its nearest gauge is 535 km away.
+
+## Known limits for the ML dataset
+- 171 (CDIP) and 44014 (NOAA) are 1.3 km apart, so they must be on the same side of the
+  train/test split. They are also a useful check of one provider against the other.
+- 42001, 1-18 June 2019: 416 records with almost no waves (0.08 m at most) and light wind,
+  then a week's gap before normal seas. The buoy was probably in port. Leave them out.
+- 42001 has no direction data for most of 2015, so only 724 records were loaded that year.
+- 42055 has no wind for 6,978 records (parts of 2019, 2020 and 2023). It is missing at NOAA.
