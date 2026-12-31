@@ -34,10 +34,14 @@ integrates to about 1% above its published height.
 ## Next
 1. **Realtime ingestion.** Make `noaa-rt` / `noaa-api` return a `deployment_id`, and test
    against live files.
-2. **Automation.** A daily fetch, validate and report job. Undecided: the owner's PC or a
+2. **Documentation.** Once the ERA5 source and realtime ingestion are settled, and before
+   the viewer changes: C4 context and container diagrams, a data-flow diagram from raw
+   download to training set, and a data reference (tables, units, direction conventions).
+   Mermaid, kept in this repo.
+3. **Automation.** A daily fetch, validate and report job. Undecided: the owner's PC or a
    hosted database, which would also allow an online dashboard.
-3. **ML dataset.** One reproducible export with fixed test stations and storms.
-4. **Models.** Sea-state types (#11) as exploration, then the direction model (#10)
+4. **ML dataset.** One reproducible export with fixed test stations and storms.
+5. **Models.** Sea-state types (#11) as exploration, then the direction model (#10)
    against a simple baseline.
    Then test ERA5 wave fields at each buoy as extra inputs (#16), and storm inputs after
    that. Keep only what improves results on held-out stations.
